@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useJourney } from '../context/JourneyContext';
 import AttractionCard from '../components/AttractionCard';
 import destinations from '../data/destinations';
+import { fetchDestinationWeather, fetchWikiInfo } from '../utils/destinationApis';
 import '../styles/destination.css';
 
 /**
@@ -47,14 +48,38 @@ function DestinationGuide() {
   // ---- Local State ----
   const [activeCategory, setActiveCategory] = useState('All');
   const [itineraryDuration, setItineraryDuration] = useState('');
-  const [loading, setLoading] = useState(true);
 
-  // Simulate async loading for demonstration
+  // ---- Live Weather (Open-Meteo) & City Info (Wikipedia) State ----
+  const [weatherState, setWeatherState] = useState({ status: 'idle', data: null, error: '' });
+  const [wikiState, setWikiState] = useState({ status: 'idle', data: null, error: '' });
+
+  const loadWeather = useCallback(async () => {
+    if (!destination?.name) return;
+    setWeatherState({ status: 'loading', data: null, error: '' });
+    try {
+      const data = await fetchDestinationWeather(destination.name);
+      setWeatherState({ status: 'success', data, error: '' });
+    } catch (err) {
+      setWeatherState({ status: 'error', data: null, error: err.message || 'Failed to load live weather.' });
+    }
+  }, [destination?.name]);
+
+  const loadCityWiki = useCallback(async () => {
+    if (!destination?.name) return;
+    setWikiState({ status: 'loading', data: null, error: '' });
+    try {
+      const data = await fetchWikiInfo(destination.name);
+      setWikiState({ status: 'success', data, error: '' });
+    } catch (err) {
+      setWikiState({ status: 'error', data: null, error: err.message || 'Failed to load city information.' });
+    }
+  }, [destination?.name]);
+
   useEffect(() => {
-    setLoading(true);
-    const timer = setTimeout(() => setLoading(false), 600);
-    return () => clearTimeout(timer);
-  }, [destinationName]);
+    if (!destination?.name) return;
+    loadWeather();
+    loadCityWiki();
+  }, [destination?.name, loadWeather, loadCityWiki]);
 
   // Reset category filter when destination changes
   useEffect(() => {
@@ -123,31 +148,6 @@ function DestinationGuide() {
   };
 
   const itinerary = generateItinerary();
-
-  // ---- Loading State ----
-  if (loading) {
-    return (
-      <main className="destination-page">
-        <div className="destination-hero">
-          <div className="container destination-hero-content">
-            <div className="skeleton-line tall" style={{ margin: '0 auto', background: 'rgba(255,255,255,0.15)' }}></div>
-            <div className="skeleton-line medium" style={{ margin: '0 auto', background: 'rgba(255,255,255,0.1)' }}></div>
-          </div>
-        </div>
-        <div className="container" style={{ paddingTop: '2rem' }}>
-          <div className="attractions-grid">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="skeleton-card">
-                <div className="skeleton-line tall"></div>
-                <div className="skeleton-line medium"></div>
-                <div className="skeleton-line short"></div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </main>
-    );
-  }
 
   // ---- Not Found State ----
   if (!destination) {
@@ -238,6 +238,138 @@ function DestinationGuide() {
             </button>
           )}
         </div>
+
+        {/* Live Third-Party API Section: Open-Meteo Weather + Wikipedia City Info */}
+        <section className="dest-section live-api-grid">
+          {/* Open-Meteo Live Weather Card */}
+          <div className="live-api-card card">
+            <div className="live-api-header">
+              <div>
+                <span className="live-api-badge">🌐 Open-Meteo Live API</span>
+                <h3>Current Weather in {destination.name}</h3>
+              </div>
+              {weatherState.status === 'success' && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline"
+                  onClick={loadWeather}
+                  title="Refresh weather"
+                >
+                  🔄 Refresh
+                </button>
+              )}
+            </div>
+
+            {weatherState.status === 'loading' && (
+              <div className="live-api-loading">
+                <div className="skeleton-line tall"></div>
+                <div className="skeleton-line medium"></div>
+                <div className="skeleton-line short"></div>
+              </div>
+            )}
+
+            {weatherState.status === 'error' && (
+              <div className="live-api-error">
+                <p>⚠️ {weatherState.error}</p>
+                <button type="button" className="btn btn-sm btn-primary" onClick={loadWeather}>
+                  🔄 Retry Weather
+                </button>
+              </div>
+            )}
+
+            {weatherState.status === 'success' && weatherState.data && (
+              <div className="weather-body">
+                <div className="weather-current">
+                  <div className="weather-main-temp">
+                    <span className="weather-emoji">{weatherState.data.icon}</span>
+                    <div>
+                      <div className="weather-temp-num">{weatherState.data.temperature}°C</div>
+                      <div className="weather-cond-label">{weatherState.data.label}</div>
+                    </div>
+                  </div>
+                  <div className="weather-stats">
+                    <span>Feels like: <strong>{weatherState.data.feelsLike}°C</strong></span>
+                    <span>Humidity: <strong>{weatherState.data.humidity}%</strong></span>
+                    <span>Wind: <strong>{weatherState.data.windSpeed} km/h</strong></span>
+                  </div>
+                </div>
+
+                <div className="weather-forecast-row">
+                  {weatherState.data.forecast.map((day, idx) => (
+                    <div key={day.date} className="forecast-pill">
+                      <span className="fc-day">
+                        {idx === 0
+                          ? 'Today'
+                          : new Date(day.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short' })}
+                      </span>
+                      <span className="fc-icon">{day.icon}</span>
+                      <span className="fc-temps">{day.maxTemp}° / {day.minTemp}°</span>
+                      <span className="fc-rain">💧 {day.rainChance}%</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="live-api-meta">
+                  📍 {weatherState.data.locationName} • Updated {weatherState.data.fetchedAt}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Wikipedia City Overview Card */}
+          <div className="live-api-card card">
+            <div className="live-api-header">
+              <div>
+                <span className="live-api-badge">📖 Wikipedia REST API</span>
+                <h3>About {destination.name}</h3>
+              </div>
+              {wikiState.status === 'success' && (
+                <a
+                  href={wikiState.data.pageUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-sm btn-outline"
+                >
+                  Wikipedia ↗
+                </a>
+              )}
+            </div>
+
+            {wikiState.status === 'loading' && (
+              <div className="live-api-loading">
+                <div className="skeleton-line tall"></div>
+                <div className="skeleton-line medium"></div>
+                <div className="skeleton-line medium"></div>
+                <div className="skeleton-line short"></div>
+              </div>
+            )}
+
+            {wikiState.status === 'error' && (
+              <div className="live-api-error">
+                <p>⚠️ {wikiState.error}</p>
+                <button type="button" className="btn btn-sm btn-primary" onClick={loadCityWiki}>
+                  🔄 Retry City Info
+                </button>
+              </div>
+            )}
+
+            {wikiState.status === 'success' && wikiState.data && (
+              <div className="wiki-city-body">
+                {wikiState.data.thumbnail && (
+                  <img
+                    src={wikiState.data.thumbnail}
+                    alt={wikiState.data.title}
+                    className="wiki-city-thumb"
+                    loading="lazy"
+                  />
+                )}
+                <div className="wiki-city-text">
+                  <div className="wiki-subtitle">{wikiState.data.description}</div>
+                  <p>{wikiState.data.extract}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
 
         {/* A. Places to Visit */}
         <section className="dest-section">
