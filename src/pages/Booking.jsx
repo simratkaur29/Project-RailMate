@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import TicketConfirmationActions from '../components/TicketConfirmationActions';
+import { getClassMeta, getClassPrice } from '../utils/classPricing';
 import '../styles/profile.css';
 
 // Realistic standard catering fares (per passenger)
@@ -24,7 +25,7 @@ function Booking({ user }) {
     journeyType: location.state?.tripType || location.state?.journeyType || 'oneWay',
     date: location.state?.date || '',
     returnDate: location.state?.returnDate || '',
-    travelClass: '',
+    travelClass: location.state?.selectedClass || '',
     seatPreference: 'No Preference',
     passengers: 1,
     meals: {
@@ -62,9 +63,10 @@ function Booking({ user }) {
     );
   }
 
-  // Dynamic Fare & GST Calculations
+  // Dynamic Fare & GST Calculations (varies by selected travel class)
+  const unitFare = getClassPrice(train, form.travelClass);
   const journeyMultiplier = form.journeyType === 'roundTrip' ? 2 : 1;
-  const baseFare = train.price * form.passengers * journeyMultiplier;
+  const baseFare = unitFare * form.passengers * journeyMultiplier;
   const mealCostPerPassenger =
     (form.meals.breakfast ? MEAL_PRICES.breakfast : 0) +
     (form.meals.lunch ? MEAL_PRICES.lunch : 0);
@@ -174,7 +176,7 @@ function Booking({ user }) {
       departure: train.departure,
       arrival: train.arrival,
       duration: train.duration,
-      trainPrice: train.price,
+      trainPrice: unitFare,
       journeyType: form.journeyType,
       tripType: form.journeyType,
       returnTrain: form.journeyType === 'roundTrip' && returnTrain ? {
@@ -292,7 +294,10 @@ function Booking({ user }) {
             <div className="summary-item"><label>Departure</label><p>{train.departure}</p></div>
             <div className="summary-item"><label>Arrival</label><p>{train.arrival}</p></div>
             <div className="summary-item"><label>Duration</label><p>{train.duration}</p></div>
-            <div className="summary-item"><label>Base Fare (per person)</label><p>₹{train.price}</p></div>
+            <div className="summary-item">
+              <label>{form.travelClass ? `${form.travelClass} Fare (per person)` : 'Starting Fare (per person)'}</label>
+              <p>₹{unitFare}</p>
+            </div>
           </div>
         </div>
 
@@ -401,7 +406,15 @@ function Booking({ user }) {
                 <label htmlFor="book-travelClass">Travel Class *</label>
                 <select id="book-travelClass" value={form.travelClass} onChange={(e) => handleChange('travelClass', e.target.value)} style={{ borderColor: errors.travelClass ? 'var(--error)' : undefined }}>
                   <option value="">Select Class</option>
-                  {train.classes.map((cls) => (<option key={cls} value={cls}>{cls}</option>))}
+                  {train.classes.map((cls) => {
+                    const clsMeta = getClassMeta(cls);
+                    const clsFare = getClassPrice(train, cls);
+                    return (
+                      <option key={cls} value={cls}>
+                        {cls} — {clsMeta.name} (₹{clsFare})
+                      </option>
+                    );
+                  })}
                 </select>
                 {errors.travelClass && <div className="form-error">{errors.travelClass}</div>}
               </div>
@@ -472,7 +485,10 @@ function Booking({ user }) {
             <h3>💰 Fare Summary & Taxes</h3>
             <div className="booking-summary">
               <div className="summary-item"><label>Journey Type</label><p>{form.journeyType === 'roundTrip' ? '🔄 Round Trip' : '➡️ One-Way'}</p></div>
-              <div className="summary-item"><label>Base Fare</label><p>₹{train.price} × {form.passengers}{journeyMultiplier === 2 ? ' × 2' : ''} = ₹{baseFare}</p></div>
+              <div className="summary-item">
+                <label>Base Fare {form.travelClass ? `(${form.travelClass})` : ''}</label>
+                <p>₹{unitFare} × {form.passengers}{journeyMultiplier === 2 ? ' × 2' : ''} = ₹{baseFare}</p>
+              </div>
               <div className="summary-item"><label>Class</label><p>{form.travelClass || 'Not selected'}</p></div>
               <div className="summary-item"><label>Meals</label><p>{getMealsLabel(form.meals)}</p></div>
               <div className="summary-item"><label>Meal Charges</label><p>{totalMealFare > 0 ? `₹${totalMealFare}` : '₹0'}</p></div>

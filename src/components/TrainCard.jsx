@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useJourney } from '../context/JourneyContext';
+import { getClassMeta, getClassPrice, getTrainClassPrices } from '../utils/classPricing';
 
 function TrainCard({
   train,
@@ -16,6 +17,10 @@ function TrainCard({
   const navigate = useNavigate();
   const { setSelectedTrain, journey } = useJourney();
   const [showDetails, setShowDetails] = useState(false);
+  const [activeClass, setActiveClass] = useState(null);
+
+  const classPrices = getTrainClassPrices(train);
+  const displayedPrice = activeClass ? getClassPrice(train, activeClass) : train.price;
 
   const handleBook = () => {
     if (onSelect) {
@@ -31,6 +36,7 @@ function TrainCard({
       navigate('/booking', {
         state: {
           train,
+          selectedClass: activeClass || '',
           returnTrain: returnTrain || null,
           tripType: isRoundTrip ? 'roundTrip' : 'oneWay',
           date: effectiveDate,
@@ -108,16 +114,39 @@ function TrainCard({
             </div>
           </div>
 
-          <div className="train-card-classes">
-            {train.classes.map((cls) => (
-              <span key={cls} className="badge badge-primary">{cls}</span>
-            ))}
+          <div className="train-card-classes" aria-label="Available travel classes">
+            {train.classes.map((cls) => {
+              const clsMeta = getClassMeta(cls);
+              const clsPrice = getClassPrice(train, cls);
+              const isActive = activeClass === cls;
+
+              return (
+                <div key={cls} className={`train-class-pill-wrap ${isActive ? 'is-active' : ''}`}>
+                  <button
+                    type="button"
+                    className={`badge badge-primary train-class-btn ${isActive ? 'active' : ''}`}
+                    onClick={() => setActiveClass((prev) => (prev === cls ? null : cls))}
+                    aria-pressed={isActive}
+                    aria-label={`${clsMeta.name} (${cls}): ₹${clsPrice}`}
+                  >
+                    {cls}
+                  </button>
+                  <div className="class-price-tooltip" role="tooltip">
+                    <span className="tooltip-name">{clsMeta.name}</span>
+                    <strong className="tooltip-fare">₹{clsPrice.toLocaleString('en-IN')}</strong>
+                  </div>
+                </div>
+              );
+            })}
+            <span className="class-hint-text">Hover or click class for fare</span>
           </div>
         </div>
 
         <div className="train-card-price">
-          <div className="price-label">Starting From</div>
-          <div className="price">₹{train.price}</div>
+          <div className="price-label">
+            {activeClass ? `${activeClass} (${getClassMeta(activeClass).name})` : 'Starting From'}
+          </div>
+          <div className="price">₹{displayedPrice.toLocaleString('en-IN')}</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
             <button
               className={`btn btn-sm ${isSelected ? 'btn-success' : 'btn-accent'}`}
@@ -167,9 +196,11 @@ function TrainCard({
             </div>
 
             <div className="detail-col">
-              <span className="detail-label">Travel Classes</span>
-              <span className="detail-value">{train.classes.join(' • ')}</span>
-              <small className="detail-hint">Standard dynamic pricing</small>
+              <span className="detail-label">Travel Classes & Fares</span>
+              <span className="detail-value" style={{ fontSize: '0.88rem' }}>
+                {classPrices.map((c) => `${c.code}: ₹${c.price}`).join(' • ')}
+              </span>
+              <small className="detail-hint">Click any class pill above to select</small>
             </div>
 
             <div className="detail-col">
