@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { selectUser } from '../store/userSlice';
 import { generateTicketPdf } from '../utils/generateTicketPdf';
-import { sendBookingEmail } from '../utils/sendBookingEmail';
+import { sendBookingEmail, isEmailServiceConfigured } from '../utils/sendBookingEmail';
 import { useToast } from '../context/ToastContext';
+import EmailJsSetupCard from '../components/EmailJsSetupCard';
 import '../styles/profile.css';
 
 function MyBookings({ user: propUser }) {
@@ -13,6 +14,8 @@ function MyBookings({ user: propUser }) {
   const user = propUser !== undefined ? propUser : reduxUser;
   const [bookings, setBookings] = useState([]);
   const [sendingEmailId, setSendingEmailId] = useState(null);
+  const [pendingEmailBooking, setPendingEmailBooking] = useState(null);
+  const [showEmailSetup, setShowEmailSetup] = useState(false);
   const toastCtx = useToast();
   const showToast = toastCtx?.showToast;
 
@@ -55,15 +58,23 @@ function MyBookings({ user: propUser }) {
     setSendingEmailId(null);
 
     if (result.ok) {
+      setPendingEmailBooking(null);
+      setShowEmailSetup(false);
       if (showToast) {
         showToast(`Ticket email sent to ${result.emailPreview.to_email}`, 'success');
       }
     } else if (result.mode === 'unconfigured') {
+      setPendingEmailBooking(booking);
+      setShowEmailSetup(true);
       if (showToast) {
-        showToast('Add EmailJS keys in .env to deliver real emails to your inbox.', 'info');
+        showToast('Enter your EmailJS keys below to send the ticket email.', 'info');
       }
-    } else if (showToast) {
-      showToast(`Could not send email: ${result.error}`, 'error');
+    } else {
+      setPendingEmailBooking(booking);
+      setShowEmailSetup(true);
+      if (showToast) {
+        showToast(`Could not send email: ${result.error}`, 'error');
+      }
     }
   };
 
@@ -77,6 +88,41 @@ function MyBookings({ user: propUser }) {
       </div>
 
       <div className="container">
+        {!isEmailServiceConfigured() && !showEmailSetup && (
+          <div className="email-status-banner email-warning" style={{ marginBottom: '1.25rem' }}>
+            <div>
+              <strong>📧 EmailJS not connected yet</strong> — Connect your <code>emailjs.com</code> keys to email tickets directly to your inbox.
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={() => setShowEmailSetup(true)}
+            >
+              ⚙️ Connect EmailJS
+            </button>
+          </div>
+        )}
+
+        {showEmailSetup && (
+          <div style={{ marginBottom: '1.5rem' }}>
+            <EmailJsSetupCard
+              submitLabel={pendingEmailBooking ? `💾 Save & Email Ticket (${pendingEmailBooking.id})` : '💾 Save EmailJS Keys'}
+              onSaved={() => {
+                setShowEmailSetup(false);
+                if (pendingEmailBooking) {
+                  handleEmailTicket(pendingEmailBooking);
+                } else if (showToast) {
+                  showToast('EmailJS keys saved! Click "Email Ticket" on any booking to send.', 'success');
+                }
+              }}
+              onCancel={() => {
+                setShowEmailSetup(false);
+                setPendingEmailBooking(null);
+              }}
+            />
+          </div>
+        )}
+
         <div className="bookings-list">
           {bookings.length === 0 ? (
             <div className="empty-state">

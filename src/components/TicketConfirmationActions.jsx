@@ -1,11 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { generateTicketPdf } from '../utils/generateTicketPdf';
-import {
-  sendBookingEmail,
-  getEmailConfig,
-  saveEmailConfig,
-} from '../utils/sendBookingEmail';
+import { sendBookingEmail } from '../utils/sendBookingEmail';
 import { useToast } from '../context/ToastContext';
+import EmailJsSetupCard from './EmailJsSetupCard';
 
 /**
  * TicketConfirmationActions — Handles PDF e-ticket download and
@@ -23,14 +20,6 @@ function TicketConfirmationActions({ booking, autoSendEmail = true }) {
   });
   const [showPreview, setShowPreview] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
-  const [configForm, setConfigForm] = useState(() => {
-    const current = getEmailConfig();
-    return {
-      serviceId: current.serviceId || '',
-      templateId: current.templateId || '',
-      publicKey: current.publicKey || '',
-    };
-  });
   const sentForBookingIdRef = useRef(null);
 
   const triggerEmail = useCallback(async () => {
@@ -82,18 +71,6 @@ function TicketConfirmationActions({ booking, autoSendEmail = true }) {
     if (showToast) {
       showToast(`Ticket PDF downloaded (RAILMATE_Ticket_${booking.id}.pdf)`, 'success');
     }
-  };
-
-  const handleSaveAndSend = (e) => {
-    e.preventDefault();
-    if (!configForm.serviceId.trim() || !configForm.templateId.trim() || !configForm.publicKey.trim()) {
-      if (showToast) {
-        showToast('Please enter Service ID, Template ID, and Public Key.', 'warning');
-      }
-      return;
-    }
-    saveEmailConfig(configForm);
-    triggerEmail();
   };
 
   if (!booking) return null;
@@ -200,55 +177,10 @@ function TicketConfirmationActions({ booking, autoSendEmail = true }) {
 
       {/* Quick In-App EmailJS Configuration Form */}
       {showSetup && (
-        <form className="email-preview-box" style={{ padding: '14px' }} onSubmit={handleSaveAndSend}>
-          <div style={{ fontWeight: 700, color: 'var(--primary)', marginBottom: '8px' }}>
-            Connect Your EmailJS Account (emailjs.com)
-          </div>
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-light)', marginBottom: '12px' }}>
-            In your EmailJS template, set <strong>To Email</strong> to <code>{'{{to_email}}'}</code>,{' '}
-            <strong>Subject</strong> to <code>{'{{subject}}'}</code>, and body to <code>{'{{message}}'}</code>.
-          </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label htmlFor="ejs-service">Service ID</label>
-              <input
-                id="ejs-service"
-                type="text"
-                placeholder="service_xxxxxxx"
-                value={configForm.serviceId}
-                onChange={(e) => setConfigForm({ ...configForm, serviceId: e.target.value })}
-              />
-            </div>
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label htmlFor="ejs-template">Template ID</label>
-              <input
-                id="ejs-template"
-                type="text"
-                placeholder="template_xxxxxxx"
-                value={configForm.templateId}
-                onChange={(e) => setConfigForm({ ...configForm, templateId: e.target.value })}
-              />
-            </div>
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label htmlFor="ejs-pubkey">Public Key</label>
-              <input
-                id="ejs-pubkey"
-                type="text"
-                placeholder="Your Public Key"
-                value={configForm.publicKey}
-                onChange={(e) => setConfigForm({ ...configForm, publicKey: e.target.value })}
-              />
-            </div>
-          </div>
-          <div style={{ marginTop: '12px', display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-            <button type="button" className="btn btn-sm btn-outline" onClick={() => setShowSetup(false)}>
-              Cancel
-            </button>
-            <button type="submit" className="btn btn-sm btn-primary">
-              💾 Save & Send Email Now
-            </button>
-          </div>
-        </form>
+        <EmailJsSetupCard
+          onSaved={triggerEmail}
+          onCancel={() => setShowSetup(false)}
+        />
       )}
 
       {/* Email Content Preview */}
