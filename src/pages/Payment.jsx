@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import TicketConfirmationActions from '../components/TicketConfirmationActions';
 import '../styles/profile.css';
 import '../styles/payment.css';
 
@@ -294,12 +295,14 @@ function Payment({ user }) {
               </tbody>
             </table>
 
-            <div className="no-print" style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap', marginTop: '1.75rem' }}>
+            <TicketConfirmationActions booking={confirmedBooking} autoSendEmail={true} />
+
+            <div className="no-print" style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap', marginTop: '1.25rem' }}>
               <button
                 className="btn btn-outline"
                 onClick={() => window.print()}
               >
-                🖨️ Print / Save Receipt
+                🖨️ Print Receipt
               </button>
               <button
                 className="btn btn-primary"

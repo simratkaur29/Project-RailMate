@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { JourneyProvider } from './context/JourneyContext';
+import { ToastProvider } from './context/ToastContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import LoginPromptModal from './components/LoginPromptModal';
@@ -44,7 +45,8 @@ function App() {
 
   return (
     <Router>
-      <JourneyProvider>
+      <ToastProvider>
+        <JourneyProvider>
         <div className="app">
           <Navbar user={user} onLogout={handleLogout} />
           <LoginPromptModal />
@@ -67,6 +69,7 @@ function App() {
           <Footer />
         </div>
       </JourneyProvider>
+      </ToastProvider>
     </Router>
   );
 }

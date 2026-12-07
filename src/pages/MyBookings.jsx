@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { selectUser } from '../store/userSlice';
+import { generateTicketPdf } from '../utils/generateTicketPdf';
+import { sendBookingEmail } from '../utils/sendBookingEmail';
+import { useToast } from '../context/ToastContext';
 import '../styles/profile.css';
 
 function MyBookings({ user: propUser }) {
@@ -9,6 +12,9 @@ function MyBookings({ user: propUser }) {
   const reduxUser = useSelector(selectUser);
   const user = propUser !== undefined ? propUser : reduxUser;
   const [bookings, setBookings] = useState([]);
+  const [sendingEmailId, setSendingEmailId] = useState(null);
+  const toastCtx = useToast();
+  const showToast = toastCtx?.showToast;
 
   useEffect(() => {
     if (!user) {
@@ -31,6 +37,34 @@ function MyBookings({ user: propUser }) {
     setBookings((prev) =>
       prev.map((b) => (b.id === bookingId ? { ...b, status: 'Cancelled' } : b))
     );
+    if (showToast) {
+      showToast(`Booking ${bookingId} has been cancelled.`, 'warning');
+    }
+  };
+
+  const handleDownloadPdf = (booking) => {
+    generateTicketPdf(booking);
+    if (showToast) {
+      showToast(`Ticket PDF downloaded for ${booking.id}`, 'success');
+    }
+  };
+
+  const handleEmailTicket = async (booking) => {
+    setSendingEmailId(booking.id);
+    const result = await sendBookingEmail(booking);
+    setSendingEmailId(null);
+
+    if (result.ok) {
+      if (showToast) {
+        showToast(`Ticket email sent to ${result.emailPreview.to_email}`, 'success');
+      }
+    } else if (result.mode === 'unconfigured') {
+      if (showToast) {
+        showToast('Add EmailJS keys in .env to deliver real emails to your inbox.', 'info');
+      }
+    } else if (showToast) {
+      showToast(`Could not send email: ${result.error}`, 'error');
+    }
   };
 
   if (!user) return null;
@@ -162,12 +196,28 @@ function MyBookings({ user: propUser }) {
                   <div className="booking-item-footer">
                     <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                       Booked on: {booking.bookedOn}
+                      {booking.pnr ? ` • PNR: ${booking.pnr}` : ''}
                     </span>
-                    {booking.status === 'Confirmed' && (
-                      <button className="btn btn-danger btn-sm" onClick={() => handleCancel(booking.id)}>
-                        Cancel Booking
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <button
+                        className="btn btn-primary btn-sm"
+                        onClick={() => handleDownloadPdf(booking)}
+                      >
+                        📄 Download PDF
                       </button>
-                    )}
+                      <button
+                        className="btn btn-outline btn-sm"
+                        onClick={() => handleEmailTicket(booking)}
+                        disabled={sendingEmailId === booking.id}
+                      >
+                        {sendingEmailId === booking.id ? '⏳ Sending...' : '📧 Email Ticket'}
+                      </button>
+                      {booking.status === 'Confirmed' && (
+                        <button className="btn btn-danger btn-sm" onClick={() => handleCancel(booking.id)}>
+                          Cancel Booking
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               );

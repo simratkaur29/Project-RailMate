@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
+import TicketConfirmationActions from '../components/TicketConfirmationActions';
 import '../styles/profile.css';
 
 // Realistic standard catering fares (per passenger)
@@ -14,14 +15,15 @@ function Booking({ user }) {
   const location = useLocation();
   const navigate = useNavigate();
   const train = location.state?.train;
+  const returnTrain = location.state?.returnTrain || null;
 
   const [form, setForm] = useState({
     passengerName: user?.name || '',
     email: user?.email || '',
     phone: user?.phone || '',
-    journeyType: location.state?.journeyType || 'oneWay',
+    journeyType: location.state?.tripType || location.state?.journeyType || 'oneWay',
     date: location.state?.date || '',
-    returnDate: '',
+    returnDate: location.state?.returnDate || '',
     travelClass: '',
     seatPreference: 'No Preference',
     passengers: 1,
@@ -164,6 +166,7 @@ function Booking({ user }) {
 
     const booking = {
       id: 'RM' + Date.now().toString().slice(-8),
+      pnr: '248' + Math.floor(1000000 + Math.random() * 9000000),
       trainName: train.name,
       trainNumber: train.number,
       source: train.source,
@@ -173,11 +176,22 @@ function Booking({ user }) {
       duration: train.duration,
       trainPrice: train.price,
       journeyType: form.journeyType,
+      tripType: form.journeyType,
+      returnTrain: form.journeyType === 'roundTrip' && returnTrain ? {
+        trainName: returnTrain.name,
+        trainNumber: returnTrain.number,
+        source: returnTrain.source,
+        destination: returnTrain.destination,
+        departure: returnTrain.departure,
+        arrival: returnTrain.arrival,
+        date: form.returnDate,
+      } : null,
       journeyMultiplier,
       date: form.date,
       returnDate: form.journeyType === 'roundTrip' ? form.returnDate : null,
       passengerName: form.passengerName.trim(),
       email: form.email.trim(),
+      userEmail: user?.email || form.email.trim(),
       phone: cleanPhone,
       travelClass: form.travelClass,
       seatPreference: form.seatPreference,
@@ -217,7 +231,7 @@ function Booking({ user }) {
             <p style={{ color: 'var(--text-light)', marginBottom: '1rem' }}>
               Your train ticket has been booked. Have a safe journey!
             </p>
-            <div className="booking-id">Booking ID: {bookingData.id}</div>
+            <div className="booking-id">Booking ID: {bookingData.id} | PNR: {bookingData.pnr}</div>
 
             <div className="booking-summary" style={{ textAlign: 'left', marginTop: '1.5rem' }}>
               <div className="summary-item"><label>Passenger</label><p>{bookingData.passengerName}</p></div>
@@ -242,7 +256,9 @@ function Booking({ user }) {
               </div>
             </div>
 
-            <div style={{ marginTop: '2rem', display: 'flex', gap: '12px', justifyContent: 'center' }}>
+            <TicketConfirmationActions booking={bookingData} autoSendEmail={true} />
+
+            <div style={{ marginTop: '1.5rem', display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
               <button className="btn btn-primary" onClick={() => navigate('/my-bookings')}>
                 View My Bookings
               </button>

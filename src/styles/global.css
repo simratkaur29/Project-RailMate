@@ -346,3 +346,144 @@ textarea {
     padding: 0 16px;
   }
 }
+
+/* Toast Notifications */
+.toast-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 380px;
+  width: calc(100vw - 32px);
+}
+
+.toast-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.16);
+  border-left: 4px solid var(--secondary);
+  font-size: 0.9rem;
+  animation: toastSlideIn 0.25s ease;
+}
+
+.toast-success {
+  border-left-color: var(--success);
+}
+
+.toast-error {
+  border-left-color: var(--error);
+}
+
+.toast-warning {
+  border-left-color: var(--accent);
+}
+
+.toast-message {
+  flex: 1;
+  line-height: 1.4;
+}
+
+.toast-close {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.95rem;
+  padding: 2px 4px;
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Ticket PDF & Email Confirmation Actions */
+.ticket-actions-wrapper {
+  margin-top: 1.5rem;
+  text-align: left;
+}
+
+.ticket-action-buttons {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.email-status-banner {
+  margin-top: 1rem;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+}
+
+.email-sending {
+  background: rgba(29, 112, 162, 0.08);
+  border: 1px solid rgba(29, 112, 162, 0.25);
+  color: var(--primary);
+}
+
+.email-sent {
+  background: rgba(34, 197, 94, 0.1);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  color: #166534;
+}
+
+.email-warning {
+  background: rgba(244, 185, 66, 0.14);
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  color: #78350f;
+}
+
+.email-error {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #991b1b;
+}
+
+.email-preview-box {
+  margin-top: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--background);
+  overflow: hidden;
+}
+
+.email-preview-header {
+  padding: 10px 14px;
+  background: rgba(18, 53, 91, 0.05);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.84rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.email-preview-body {
+  padding: 12px 14px;
+  margin: 0;
+  font-family: inherit;
+  font-size: 0.84rem;
+  white-space: pre-wrap;
+  line-height: 1.5;
+  color: var(--text);
+}
