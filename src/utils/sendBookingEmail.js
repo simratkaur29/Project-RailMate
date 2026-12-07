@@ -1,3 +1,7 @@
+import emailjs from '@emailjs/browser';
+
+const EMAILJS_STORAGE_KEY = 'railmate_emailjs_config';
+
 /**
  * Builds the plain-text email content and EmailJS template parameters for a confirmed booking.
  */
@@ -10,10 +14,12 @@ export function buildBookingEmailPayload(booking) {
         .join(', ') || 'None'
     : 'None';
 
+  const recipientEmail = booking.email || booking.userEmail || '';
+  const recipientName = booking.passengerName || 'Traveler';
   const subject = `RAILMATE Booking Confirmed — ${booking.trainName} (#${booking.trainNumber}) | PNR: ${pnr}`;
 
   const message = [
-    `Hello ${booking.passengerName || 'Traveler'},`,
+    `Hello ${recipientName},`,
     '',
     'Your railway ticket with RAILMATE is confirmed! Here are your journey details:',
     '',
@@ -35,9 +41,12 @@ export function buildBookingEmailPayload(booking) {
   ].join('\n');
 
   return {
-    to_email: booking.email || booking.userEmail || '',
-    to_name: booking.passengerName || 'Traveler',
+    to_email: recipientEmail,
+    email: recipientEmail,
+    to_name: recipientName,
+    name: recipientName,
     subject,
+    title: subject,
     booking_id: booking.id,
     pnr,
     train_name: booking.trainName,
@@ -56,18 +65,61 @@ export function buildBookingEmailPayload(booking) {
 }
 
 /**
- * Checks whether EmailJS environment variables are configured.
+ * Reads EmailJS credentials from Vite env vars first, then localStorage fallback.
+ */
+export function getEmailConfig() {
+  const envServiceId = import.meta.env.VITE_EMAILJS_SERVICE_ID?.trim() || '';
+  const envTemplateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID?.trim() || '';
+  const envPublicKey = import.meta.env.VITE_EMAILJS_PUBLIC_KEY?.trim() || '';
+
+  if (envServiceId && envTemplateId && envPublicKey) {
+    return {
+      serviceId: envServiceId,
+      templateId: envTemplateId,
+      publicKey: envPublicKey,
+      source: 'env',
+    };
+  }
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(EMAILJS_STORAGE_KEY) || '{}');
+    return {
+      serviceId: saved.serviceId?.trim() || '',
+      templateId: saved.templateId?.trim() || '',
+      publicKey: saved.publicKey?.trim() || '',
+      source: 'localStorage',
+    };
+  } catch {
+    return { serviceId: '', templateId: '', publicKey: '', source: 'none' };
+  }
+}
+
+export function saveEmailConfig({ serviceId, templateId, publicKey }) {
+  localStorage.setItem(
+    EMAILJS_STORAGE_KEY,
+    JSON.stringify({
+      serviceId: (serviceId || '').trim(),
+      templateId: (templateId || '').trim(),
+      publicKey: (publicKey || '').trim(),
+    })
+  );
+}
+
+export function clearEmailConfig() {
+  localStorage.removeItem(EMAILJS_STORAGE_KEY);
+}
+
+/**
+ * Checks whether EmailJS credentials are configured (via .env or saved UI settings).
  */
 export function isEmailServiceConfigured() {
-  const serviceId = import.meta.env.VITE_EMAILJS_SERVICE_ID?.trim();
-  const templateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID?.trim();
-  const publicKey = import.meta.env.VITE_EMAILJS_PUBLIC_KEY?.trim();
+  const { serviceId, templateId, publicKey } = getEmailConfig();
   return Boolean(serviceId && templateId && publicKey);
 }
 
 /**
- * Sends a booking confirmation email via EmailJS REST API (when configured).
- * Returns status metadata for loading, success, retry/error, or demo-preview fallback.
+ * Sends a booking confirmation email via @emailjs/browser.
+ * Returns status metadata for loading, success, retry/error, or setup fallback.
  */
 export async function sendBookingEmail(booking) {
   const templateParams = buildBookingEmailPayload(booking);
@@ -82,40 +134,21 @@ export async function sendBookingEmail(booking) {
     };
   }
 
-  const serviceId = import.meta.env.VITE_EMAILJS_SERVICE_ID?.trim();
-  const templateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID?.trim();
-  const publicKey = import.meta.env.VITE_EMAILJS_PUBLIC_KEY?.trim();
+  const { serviceId, templateId, publicKey } = getEmailConfig();
 
   if (!serviceId || !templateId || !publicKey) {
-    // Brief delay so loading state is visible even without live EmailJS keys
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     return {
       ok: false,
       configured: false,
       mode: 'unconfigured',
-      error: 'EmailJS credentials are not configured in .env yet.',
+      error: 'EmailJS credentials are not configured yet.',
       emailPreview: templateParams,
     };
   }
 
   try {
-    const response = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        service_id: serviceId,
-        template_id: templateId,
-        user_id: publicKey,
-        template_params: templateParams,
-      }),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(errorText || `Email service returned status ${response.status}`);
-    }
+    await emailjs.send(serviceId, templateId, templateParams, { publicKey });
 
     return {
       ok: true,
@@ -125,13 +158,13 @@ export async function sendBookingEmail(booking) {
       emailPreview: templateParams,
     };
   } catch (err) {
+    const errMsg = err?.text || err?.message || 'Failed to send confirmation email.';
     return {
       ok: false,
       configured: true,
       mode: 'error',
-      error: err.message || 'Failed to send confirmation email.',
+      error: errMsg,
       emailPreview: templateParams,
     };
   }
 }
-
