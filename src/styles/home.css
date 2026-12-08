@@ -117,8 +117,8 @@
 }
 
 .search-form .form-group input {
-  background: rgba(255, 255, 255, 0.95);
-  border: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
   padding: 12px 14px;
   border-radius: var(--radius-sm);
   color: var(--text);
@@ -166,7 +166,7 @@
 
 .featured-section {
   padding: 3rem 0 4rem;
-  background: white;
+  background: var(--surface);
 }
 
 .featured-grid {
@@ -213,7 +213,7 @@
 
 .community-preview {
   padding: 3rem 0 4rem;
-  background: white;
+  background: var(--surface);
 }
 
 .community-preview-grid {
