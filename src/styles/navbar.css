@@ -1,5 +1,5 @@
 .navbar {
-  background: var(--primary);
+  background: var(--nav-bg, var(--primary));
   padding: 0 24px;
   position: sticky;
   top: 0;
@@ -74,11 +74,31 @@
   margin-left: 8px;
 }
 
-.navbar-auth .btn {
-  font-size: 0.82rem;
-  padding: 6px 14px;
-  white-space: nowrap;
-}
+  .navbar-auth .btn {
+    font-size: 0.82rem;
+    padding: 6px 14px;
+    white-space: nowrap;
+  }
+
+  .theme-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    font-size: 0.8rem;
+    font-weight: 600;
+    transition: var(--transition);
+    white-space: nowrap;
+  }
+
+  .theme-toggle-btn:hover {
+    background: rgba(255, 255, 255, 0.24);
+    transform: translateY(-1px);
+  }
 
 .mobile-toggle {
   display: none;
@@ -132,7 +152,7 @@
     top: 60px;
     left: 0;
     right: 0;
-    background: var(--primary);
+    background: var(--nav-bg, var(--primary));
     flex-direction: column;
     padding: 16px 20px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
@@ -166,9 +186,11 @@
     gap: 8px;
   }
 
-  .navbar-auth .btn {
+  .navbar-auth .btn,
+  .theme-toggle-btn {
     width: 100%;
     padding: 10px;
     font-size: 0.9rem;
+    justify-content: center;
   }
 }

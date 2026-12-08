@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { selectUser, logout } from '../store/userSlice';
+import { useTheme } from '../context/ThemeContext';
 import '../styles/navbar.css';
 
 function Navbar({ user: propUser, onLogout }) {
@@ -9,6 +10,9 @@ function Navbar({ user: propUser, onLogout }) {
   const navigate = useNavigate();
   const reduxUser = useSelector(selectUser);
   const dispatch = useDispatch();
+  const themeCtx = useTheme();
+  const isDark = themeCtx?.isDark;
+  const toggleTheme = themeCtx?.toggleTheme;
 
   const user = propUser !== undefined ? propUser : reduxUser;
 
@@ -48,6 +52,18 @@ function Navbar({ user: propUser, onLogout }) {
           </div>
 
           <div className="navbar-auth">
+            {toggleTheme && (
+              <button
+                type="button"
+                className="theme-toggle-btn"
+                onClick={toggleTheme}
+                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              >
+                <span>{isDark ? '☀️' : '🌙'}</span>
+                <span className="theme-toggle-label">{isDark ? 'Light' : 'Dark'}</span>
+              </button>
+            )}
             {user ? (
               <>
                 <Link to="/profile" className="btn btn-outline" style={{ color: 'white', borderColor: 'rgba(255,255,255,0.4)' }} onClick={() => setMenuOpen(false)}>
