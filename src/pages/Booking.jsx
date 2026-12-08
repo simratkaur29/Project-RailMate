@@ -1,8 +1,13 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
-import TicketConfirmationActions from '../components/TicketConfirmationActions';
 import { getClassMeta, getClassPrice } from '../utils/classPricing';
+import {
+  getTodayIsoDate,
+  getTrainAvailability,
+  getUpcomingAvailability,
+} from '../utils/seatAvailability';
 import '../styles/profile.css';
+import '../styles/payment.css';
 
 // Realistic standard catering fares (per passenger)
 export const MEAL_PRICES = {
@@ -15,28 +20,55 @@ export const GST_RATE = 0.05;
 function Booking({ user }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const train = location.state?.train;
-  const returnTrain = location.state?.returnTrain || null;
+  const restored = location.state?.restoredOrder || null;
+  const train = location.state?.train || restored?.train;
+  const returnTrain = location.state?.returnTrain || restored?.rawReturnTrain || null;
 
   const [form, setForm] = useState({
-    passengerName: user?.name || '',
-    email: user?.email || '',
-    phone: user?.phone || '',
-    journeyType: location.state?.tripType || location.state?.journeyType || 'oneWay',
-    date: location.state?.date || '',
-    returnDate: location.state?.returnDate || '',
-    travelClass: location.state?.selectedClass || '',
-    seatPreference: 'No Preference',
-    passengers: 1,
-    meals: {
+    passengerName: restored?.passengerName || user?.name || '',
+    email: restored?.email || user?.email || '',
+    phone: restored?.phone || user?.phone || '',
+    journeyType: restored?.journeyType || location.state?.tripType || location.state?.journeyType || 'oneWay',
+    date: restored?.date || location.state?.date || '',
+    returnDate: restored?.returnDate || location.state?.returnDate || '',
+    travelClass: restored?.travelClass || location.state?.selectedClass || '',
+    seatPreference: restored?.seatPreference || 'No Preference',
+    passengers: restored?.passengers || 1,
+    meals: restored?.meals || {
       breakfast: false,
       lunch: false,
     },
   });
 
   const [errors, setErrors] = useState({});
-  const [confirmed, setConfirmed] = useState(false);
-  const [bookingData, setBookingData] = useState(null);
+  const [joinWaitlist, setJoinWaitlist] = useState(
+    restored?.availability?.isWaitlist ?? true
+  );
+
+  // Live Seat Availability / Waiting List status for chosen class & date
+  const effectiveCheckClass = form.travelClass || train?.classes?.[0] || 'SL';
+  const effectiveCheckDate = form.date || getTodayIsoDate();
+
+  const availability = useMemo(() => {
+    if (!train) return null;
+    return getTrainAvailability(
+      train,
+      effectiveCheckClass,
+      effectiveCheckDate,
+      form.passengers
+    );
+  }, [train, effectiveCheckClass, effectiveCheckDate, form.passengers]);
+
+  const upcomingSlots = useMemo(() => {
+    if (!train) return [];
+    return getUpcomingAvailability(
+      train,
+      effectiveCheckClass,
+      effectiveCheckDate,
+      4,
+      form.passengers
+    );
+  }, [train, effectiveCheckClass, effectiveCheckDate, form.passengers]);
 
   if (!train) {
     return (
@@ -166,9 +198,8 @@ function Booking({ user }) {
 
     const cleanPhone = form.phone.trim().replace(/\D/g, '').slice(-10);
 
-    const booking = {
-      id: 'RM' + Date.now().toString().slice(-8),
-      pnr: '248' + Math.floor(1000000 + Math.random() * 9000000),
+    const bookingOrder = {
+      train,
       trainName: train.name,
       trainNumber: train.number,
       source: train.source,
@@ -188,6 +219,7 @@ function Booking({ user }) {
         arrival: returnTrain.arrival,
         date: form.returnDate,
       } : null,
+      rawReturnTrain: returnTrain || null,
       journeyMultiplier,
       date: form.date,
       returnDate: form.journeyType === 'roundTrip' ? form.returnDate : null,
@@ -205,84 +237,52 @@ function Booking({ user }) {
       subtotal,
       gstRate: GST_RATE,
       gstAmount,
-      fare: totalFare,
-      status: 'Confirmed',
-      bookedOn: new Date().toISOString().split('T')[0],
+      totalFare,
+      availability: availability || {
+        status: 'AVAILABLE',
+        isWaitlist: false,
+        wlNumber: 0,
+        canBookNow: true,
+      },
     };
 
-    const existingBookings = JSON.parse(localStorage.getItem('railmate_bookings') || '[]');
-    existingBookings.push(booking);
-    localStorage.setItem('railmate_bookings', JSON.stringify(existingBookings));
+    if (availability?.isWaitlist && !joinWaitlist) {
+      setErrors((prev) => ({
+        ...prev,
+        waitlist: 'Please select "Add to Waiting List" or choose another available date above.',
+      }));
+      return;
+    }
 
-    setBookingData(booking);
-    setConfirmed(true);
+    navigate('/payment', { state: { bookingOrder } });
   };
-
-  // Confirmation view
-  if (confirmed && bookingData) {
-    return (
-      <main className="booking-page">
-        <div className="page-header">
-          <h1>✅ Booking Confirmed!</h1>
-          <p>Your ticket has been booked successfully</p>
-        </div>
-        <div className="container booking-container">
-          <div className="confirmation-card card">
-            <div className="check-icon">✅</div>
-            <h2>Booking Successful!</h2>
-            <p style={{ color: 'var(--text-light)', marginBottom: '1rem' }}>
-              Your train ticket has been booked. Have a safe journey!
-            </p>
-            <div className="booking-id">Booking ID: {bookingData.id} | PNR: {bookingData.pnr}</div>
-
-            <div className="booking-summary" style={{ textAlign: 'left', marginTop: '1.5rem' }}>
-              <div className="summary-item"><label>Passenger</label><p>{bookingData.passengerName}</p></div>
-              <div className="summary-item"><label>Contact</label><p>{bookingData.phone} | {bookingData.email}</p></div>
-              <div className="summary-item"><label>Train</label><p>{bookingData.trainName}</p></div>
-              <div className="summary-item"><label>Train Number</label><p>#{bookingData.trainNumber}</p></div>
-              <div className="summary-item"><label>Journey Date</label><p>{bookingData.date}</p></div>
-              {bookingData.returnDate && (
-                <div className="summary-item"><label>Return Date</label><p>{bookingData.returnDate}</p></div>
-              )}
-              <div className="summary-item"><label>Source</label><p>{bookingData.source}</p></div>
-              <div className="summary-item"><label>Destination</label><p>{bookingData.destination}</p></div>
-              <div className="summary-item"><label>Class</label><p>{bookingData.travelClass}</p></div>
-              <div className="summary-item"><label>Seat Preference</label><p>{bookingData.seatPreference}</p></div>
-              <div className="summary-item"><label>Base Ticket Fare</label><p>₹{bookingData.baseFare}</p></div>
-              <div className="summary-item"><label>Meals Selected</label><p>{getMealsLabel(bookingData.meals)}</p></div>
-              <div className="summary-item"><label>Meal Charges</label><p>₹{bookingData.mealFare || 0}</p></div>
-              <div className="summary-item"><label>GST (5%)</label><p>₹{bookingData.gstAmount || 0}</p></div>
-              <div className="summary-item">
-                <label>Total Paid Fare</label>
-                <p style={{ fontWeight: 700, color: 'var(--primary)', fontSize: '1.1rem' }}>₹{bookingData.fare}</p>
-              </div>
-            </div>
-
-            <TicketConfirmationActions booking={bookingData} autoSendEmail={true} />
-
-            <div style={{ marginTop: '1.5rem', display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button className="btn btn-primary" onClick={() => navigate('/my-bookings')}>
-                View My Bookings
-              </button>
-              <button className="btn btn-outline" onClick={() => navigate('/trains')}>
-                Book Another
-              </button>
-            </div>
-          </div>
-        </div>
-      </main>
-    );
-  }
 
   // Booking Form
   return (
     <main className="booking-page">
       <div className="page-header">
         <h1>🎫 Book Your Ticket</h1>
-        <p>Complete your booking details for {train.name}</p>
+        <p>Complete your booking details for {train.name}, then proceed to payment to book your seat</p>
       </div>
 
       <div className="container booking-container">
+        {/* Stepper Bar */}
+        <div className="booking-stepper">
+          <div className="step-item active">
+            <span className="step-circle">1</span>
+            <span>1. Passenger & Meals</span>
+          </div>
+          <span className="step-arrow">➔</span>
+          <div className="step-item">
+            <span className="step-circle">2</span>
+            <span>2. Payment & QR Scanner</span>
+          </div>
+          <span className="step-arrow">➔</span>
+          <div className="step-item">
+            <span className="step-circle">3</span>
+            <span>3. Seat Booked</span>
+          </div>
+        </div>
         {/* Train Info Card */}
         <div className="booking-card card">
           <h3>🚆 Train Information</h3>
@@ -437,6 +437,64 @@ function Booking({ user }) {
                 {[1, 2, 3, 4, 5, 6].map((n) => (<option key={n} value={n}>{n} Passenger{n > 1 ? 's' : ''}</option>))}
               </select>
             </div>
+
+            {/* Live Seat Availability & Waiting List Check */}
+            {availability && (
+              <div
+                className={`booking-availability-box ${
+                  availability.canBookNow ? 'is-available' : 'is-waitlist'
+                }`}
+              >
+                <div className="avail-box-top">
+                  <div>
+                    <div className="avail-box-title">
+                      {availability.canBookNow
+                        ? `✅ Seats Available Now (${effectiveCheckClass} • ${availability.shortLabel})`
+                        : `⏳ Waiting List Only (${effectiveCheckClass} • ${availability.shortLabel})`}
+                    </div>
+                    <p className="avail-box-desc">
+                      {availability.canBookNow
+                        ? `${availability.availableSeats} confirmed seat(s) available on ${effectiveCheckDate}. Proceed to payment to book your seat immediately.`
+                        : `Confirmed seats are full on ${effectiveCheckDate}. You can switch to an available date below or add your ticket to Waiting List (${availability.shortLabel}).`}
+                    </p>
+                  </div>
+                </div>
+
+                {/* 4-Day Quick Date Switcher */}
+                <div className="booking-date-chips">
+                  {upcomingSlots.map((slot) => (
+                    <button
+                      key={slot.date}
+                      type="button"
+                      className={`booking-date-chip ${
+                        form.date === slot.date ? 'active' : ''
+                      } ${slot.canBookNow ? 'avl' : 'wl'}`}
+                      onClick={() => handleChange('date', slot.date)}
+                    >
+                      <span>{slot.formattedDate}</span>
+                      <strong>{slot.canBookNow ? slot.shortLabel : slot.shortLabel}</strong>
+                    </button>
+                  ))}
+                </div>
+
+                {availability.isWaitlist && (
+                  <label className="waitlist-consent-row">
+                    <input
+                      type="checkbox"
+                      checked={joinWaitlist}
+                      onChange={(e) => {
+                        setJoinWaitlist(e.target.checked);
+                        if (errors.waitlist) setErrors((prev) => ({ ...prev, waitlist: '' }));
+                      }}
+                    />
+                    <span>
+                      <strong>Add to Waiting List ({availability.shortLabel})</strong> — Auto-upgrades if a seat frees up, or cancel anytime for a full refund within 2 days.
+                    </span>
+                  </label>
+                )}
+                {errors.waitlist && <div className="form-error">{errors.waitlist}</div>}
+              </div>
+            )}
           </div>
 
           {/* Meals */}
@@ -502,12 +560,22 @@ function Booking({ user }) {
             </div>
 
             <div style={{ marginTop: '1.25rem', padding: '12px 14px', borderRadius: 'var(--radius-sm)', background: 'rgba(29, 112, 162, 0.06)', border: '1px solid rgba(29, 112, 162, 0.2)', fontSize: '0.84rem', color: 'var(--text-light)' }}>
-              <div style={{ fontWeight: 600, color: 'var(--primary)', marginBottom: '3px' }}>💳 Simulated Demo Mode</div>
-              No real payments are deducted. Booking is confirmed instantly.
+              <div style={{ fontWeight: 600, color: 'var(--primary)', marginBottom: '3px' }}>
+                {availability?.isWaitlist ? '⏳ Waiting List Payment Required' : '💳 Payment Required to Book Seat'}
+              </div>
+              {availability?.isWaitlist
+                ? `Pay via Google Pay, FamPay, Bank Account, or Sample QR Scanner to reserve your Waiting List position (${availability.shortLabel}).`
+                : 'Next step: Pay using Google Pay, FamPay, Bank Account, or our Sample QR Scanner to confirm and book your seat.'}
             </div>
 
-            <button type="submit" className="btn btn-accent" style={{ width: '100%', marginTop: '1rem', padding: '14px', fontSize: '1.05rem', fontWeight: 700 }}>
-              ✅ Confirm & Book Ticket (₹{totalFare})
+            <button
+              type="submit"
+              className={`btn ${availability?.isWaitlist ? 'btn-waitlist' : 'btn-accent'}`}
+              style={{ width: '100%', marginTop: '1rem', padding: '14px', fontSize: '1.05rem', fontWeight: 700 }}
+            >
+              {availability?.isWaitlist
+                ? `⏳ Join Waiting List (${availability.shortLabel}) & Pay ₹${totalFare} →`
+                : `💳 Proceed to Payment (₹${totalFare}) →`}
             </button>
           </div>
         </form>

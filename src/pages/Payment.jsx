@@ -1,31 +1,57 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import TicketConfirmationActions from '../components/TicketConfirmationActions';
+import SampleQrScanner from '../components/SampleQrScanner';
+import { allocateSeats } from '../utils/seatAllocator';
 import '../styles/profile.css';
 import '../styles/payment.css';
 
+const BANK_OPTIONS = [
+  { name: 'State Bank of India (SBI)', code: 'SBIN0001234' },
+  { name: 'HDFC Bank', code: 'HDFC0000456' },
+  { name: 'ICICI Bank', code: 'ICIC0000789' },
+  { name: 'Axis Bank', code: 'UTIB0000321' },
+  { name: 'Kotak Mahindra Bank', code: 'KKBK0000654' },
+  { name: 'Punjab National Bank (PNB)', code: 'PUNB0001122' },
+  { name: 'Bank of Baroda', code: 'BARB0002233' },
+  { name: 'Canara Bank', code: 'CNRB0003344' },
+];
+
 /**
  * Payment Page — Dedicated checkout flow for RailMate.
- * Displays booking order summary, itemized fare with GST, payment methods,
- * simulated gateway processing, and final booking confirmation receipt.
+ * Supports Google Pay, FamPay, Bank Accounts, Sample QR Scanner, and Cards.
+ * Allocates coach & seat numbers upon successful payment and issues confirmation receipt.
  */
 function Payment({ user }) {
   const location = useLocation();
   const navigate = useNavigate();
   const bookingOrder = location.state?.bookingOrder;
 
-  const [paymentMethod, setPaymentMethod] = useState('upi');
-  const [upiId, setUpiId] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('gpay'); // 'gpay' | 'fampay' | 'qr' | 'bank' | 'card'
+  const [gpayInput, setGpayInput] = useState('');
+  const [showInlineGpayQr, setShowInlineGpayQr] = useState(false);
+
+  const [fampayInput, setFampayInput] = useState('');
+  const [showInlineFampayQr, setShowInlineFampayQr] = useState(false);
+
+  const [bankMode, setBankMode] = useState('account'); // 'account' | 'netbanking'
+  const [selectedBank, setSelectedBank] = useState('State Bank of India (SBI)');
+  const [bankDetails, setBankDetails] = useState({
+    holderName: bookingOrder?.passengerName || '',
+    accountNumber: '',
+    ifsc: '',
+  });
+
   const [cardDetails, setCardDetails] = useState({
     number: '',
     name: bookingOrder?.passengerName || '',
     expiry: '',
     cvv: '',
   });
-  const [selectedBank, setSelectedBank] = useState('HDFC Bank');
-  const [selectedWallet, setSelectedWallet] = useState('Paytm');
+
   const [errors, setErrors] = useState({});
   const [isProcessing, setIsProcessing] = useState(false);
+  const [processingLabel, setProcessingLabel] = useState('Processing Payment...');
   const [confirmedBooking, setConfirmedBooking] = useState(null);
 
   // If no active booking order, show fallback
@@ -56,6 +82,20 @@ function Payment({ user }) {
     );
   }
 
+  const handleBackToBooking = () => {
+    if (bookingOrder.train) {
+      navigate('/booking', {
+        state: {
+          train: bookingOrder.train,
+          returnTrain: bookingOrder.rawReturnTrain || null,
+          restoredOrder: bookingOrder,
+        },
+      });
+    } else {
+      navigate(-1);
+    }
+  };
+
   // Format Card Number input with spaces every 4 digits
   const handleCardNumberChange = (val) => {
     const raw = val.replace(/\D/g, '').slice(0, 16);
@@ -74,16 +114,72 @@ function Payment({ user }) {
     if (errors.cardExpiry) setErrors({ ...errors, cardExpiry: '' });
   };
 
+  const applyGpayHandle = (handle) => {
+    const base = (gpayInput.split('@')[0] || bookingOrder.phone || 'traveler').replace(/\s+/g, '');
+    setGpayInput(`${base}${handle}`);
+    if (errors.gpayInput) setErrors({ ...errors, gpayInput: '' });
+  };
+
+  const fillDemoGpay = () => {
+    const cleanPhone = (bookingOrder.phone || '9876543210').replace(/\D/g, '').slice(-10);
+    setGpayInput(`${cleanPhone}@okicici`);
+    setErrors({});
+  };
+
+  const fillDemoFampay = () => {
+    const first = (bookingOrder.passengerName || 'railmate')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '')
+      .slice(0, 12) || 'traveler';
+    setFampayInput(`${first}@fam`);
+    setErrors({});
+  };
+
+  const fillDemoBank = () => {
+    const matchedBank = BANK_OPTIONS.find((b) => b.name === selectedBank) || BANK_OPTIONS[0];
+    setBankDetails({
+      holderName: bookingOrder.passengerName || 'Ramesh Kumar',
+      accountNumber: '384910294857',
+      ifsc: matchedBank.code,
+    });
+    setErrors({});
+  };
+
+  const isValidUpiOrPhone = (value) => {
+    const trimmed = value.trim();
+    const upiRegex = /^[\w.-]+@[\w.-]+$/;
+    const phoneRegex = /^[6-9]\d{9}$/;
+    return upiRegex.test(trimmed) || phoneRegex.test(trimmed);
+  };
+
   // Validate payment inputs based on selected method
   const validatePaymentInputs = () => {
     const newErrors = {};
 
-    if (paymentMethod === 'upi') {
-      const upiRegex = /^[\w.-]+@[\w.-]+$/;
-      if (!upiId.trim()) {
-        newErrors.upiId = 'UPI ID is required (e.g. yourname@oksbi).';
-      } else if (!upiRegex.test(upiId.trim())) {
-        newErrors.upiId = 'Enter a valid UPI Virtual Payment Address (e.g. username@bank).';
+    if (paymentMethod === 'gpay') {
+      if (!gpayInput.trim()) {
+        newErrors.gpayInput = 'Enter your Google Pay UPI ID (e.g. name@okicici) or 10-digit mobile number.';
+      } else if (!isValidUpiOrPhone(gpayInput)) {
+        newErrors.gpayInput = 'Enter a valid GPay UPI ID (e.g. name@oksbi) or 10-digit Indian mobile number.';
+      }
+    } else if (paymentMethod === 'fampay') {
+      if (!fampayInput.trim()) {
+        newErrors.fampayInput = 'Enter your FamPay UPI ID (e.g. username@fam) or 10-digit FamPay number.';
+      } else if (!isValidUpiOrPhone(fampayInput)) {
+        newErrors.fampayInput = 'Enter a valid FamPay ID (e.g. username@fam) or 10-digit mobile number.';
+      }
+    } else if (paymentMethod === 'bank' && bankMode === 'account') {
+      if (!bankDetails.holderName.trim() || !/^[A-Za-z\s]{3,50}$/.test(bankDetails.holderName.trim())) {
+        newErrors.holderName = 'Enter a valid account holder name (3-50 letters).';
+      }
+      const acctClean = bankDetails.accountNumber.replace(/\s+/g, '');
+      if (!/^\d{9,18}$/.test(acctClean)) {
+        newErrors.accountNumber = 'Bank account number must be 9 to 18 digits.';
+      }
+      const ifscClean = bankDetails.ifsc.trim().toUpperCase();
+      if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscClean)) {
+        newErrors.ifsc = 'Enter a valid 11-character IFSC code (e.g. SBIN0001234).';
       }
     } else if (paymentMethod === 'card') {
       const cleanNumber = cardDetails.number.replace(/\s/g, '');
@@ -115,29 +211,50 @@ function Payment({ user }) {
     return newErrors;
   };
 
-  // Process payment simulation
-  const handlePayNow = (e) => {
-    e.preventDefault();
+  // Finalize payment and book seat (or add to Waiting List)
+  const isWaitlistBooking = Boolean(bookingOrder.availability?.isWaitlist);
 
-    const validationErrors = validatePaymentInputs();
-    setErrors(validationErrors);
-
-    if (Object.keys(validationErrors).length > 0) {
-      return;
-    }
-
+  const completePayment = (paymentMethodLabel, spinnerText) => {
+    setProcessingLabel(
+      spinnerText ||
+        (isWaitlistBooking
+          ? 'Verifying payment & adding to Waiting List...'
+          : 'Verifying payment & booking your seat...')
+    );
     setIsProcessing(true);
 
-    // Simulate payment gateway delay (1.2 seconds)
     setTimeout(() => {
       const bookingId = 'RM' + Date.now().toString().slice(-8);
       const pnr = '248' + Math.floor(1000000 + Math.random() * 9000000);
       const transactionId = 'TXN' + Math.floor(1000000000 + Math.random() * 9000000000);
 
+      let seatAllocation;
+      let waitlistNumber = null;
+      let bookingStatus = 'Confirmed';
+
+      if (isWaitlistBooking) {
+        const startWl = Number(bookingOrder.availability?.wlNumber) || 1;
+        const count = Math.max(1, Number(bookingOrder.passengers) || 1);
+        const wlList = Array.from({ length: count }, (_, idx) => `WL ${startWl + idx}`);
+        waitlistNumber = wlList.join(', ');
+        bookingStatus = 'Waitlisted';
+        seatAllocation = {
+          coach: 'WL',
+          seats: [],
+          summary: `${waitlistNumber} (Waiting List)`,
+        };
+      } else {
+        seatAllocation = allocateSeats({
+          travelClass: bookingOrder.travelClass,
+          seatPreference: bookingOrder.seatPreference,
+          passengers: bookingOrder.passengers,
+        });
+      }
+
       const confirmedData = {
         id: bookingId,
-        pnr: pnr,
-        transactionId: transactionId,
+        pnr,
+        transactionId,
         trainName: bookingOrder.trainName,
         trainNumber: bookingOrder.trainNumber,
         source: bookingOrder.source,
@@ -146,6 +263,8 @@ function Payment({ user }) {
         arrival: bookingOrder.arrival,
         duration: bookingOrder.duration,
         journeyType: bookingOrder.journeyType || 'oneWay',
+        tripType: bookingOrder.tripType || bookingOrder.journeyType || 'oneWay',
+        returnTrain: bookingOrder.returnTrain || null,
         returnDate: bookingOrder.returnDate || null,
         journeyMultiplier: bookingOrder.journeyMultiplier || 1,
         date: bookingOrder.date,
@@ -154,6 +273,10 @@ function Payment({ user }) {
         phone: bookingOrder.phone,
         travelClass: bookingOrder.travelClass,
         seatPreference: bookingOrder.seatPreference,
+        allocatedCoach: seatAllocation.coach,
+        allocatedSeats: seatAllocation.seats,
+        seatSummary: seatAllocation.summary,
+        waitlistNumber,
         passengers: bookingOrder.passengers,
         baseFare: bookingOrder.baseFare,
         meals: bookingOrder.meals,
@@ -162,21 +285,14 @@ function Payment({ user }) {
         gstRate: bookingOrder.gstRate,
         gstAmount: bookingOrder.gstAmount,
         fare: bookingOrder.totalFare,
-        paymentMethod:
-          paymentMethod === 'upi'
-            ? `UPI (${upiId.trim()})`
-            : paymentMethod === 'card'
-            ? `Card (ending in ${cardDetails.number.replace(/\s/g, '').slice(-4)})`
-            : paymentMethod === 'netbanking'
-            ? `Net Banking (${selectedBank})`
-            : `Wallet (${selectedWallet})`,
+        paymentMethod: paymentMethodLabel,
+        paymentStatus: 'Paid',
         userEmail: user?.email || bookingOrder.email || '',
-        status: 'Confirmed',
+        status: bookingStatus,
         bookedOn: new Date().toISOString().split('T')[0],
         bookedAt: new Date().toLocaleTimeString(),
       };
 
-      // Persist to localStorage
       const existingBookings = JSON.parse(localStorage.getItem('railmate_bookings') || '[]');
       existingBookings.push(confirmedData);
       localStorage.setItem('railmate_bookings', JSON.stringify(existingBookings));
@@ -184,6 +300,51 @@ function Payment({ user }) {
       setIsProcessing(false);
       setConfirmedBooking(confirmedData);
     }, 1200);
+  };
+
+  // Process payment from main Pay button
+  const handlePayNow = (e) => {
+    e.preventDefault();
+
+    const validationErrors = validatePaymentInputs();
+    setErrors(validationErrors);
+    if (Object.keys(validationErrors).length > 0) {
+      return;
+    }
+
+    let label = '';
+    let spinner = 'Verifying payment & allocating your seat...';
+
+    if (paymentMethod === 'gpay') {
+      label = `Google Pay (${gpayInput.trim()})`;
+      spinner = 'Waiting for Google Pay approval & booking your seat...';
+    } else if (paymentMethod === 'fampay') {
+      label = `FamPay (${fampayInput.trim()})`;
+      spinner = 'Authorizing FamPay transfer & booking your seat...';
+    } else if (paymentMethod === 'qr') {
+      label = 'Sample QR Scanner (UPI)';
+      spinner = 'Confirming QR scan payment & booking your seat...';
+    } else if (paymentMethod === 'bank') {
+      if (bankMode === 'account') {
+        const last4 = bankDetails.accountNumber.replace(/\s+/g, '').slice(-4);
+        label = `Bank Account (${selectedBank} ••${last4})`;
+      } else {
+        label = `Net Banking (${selectedBank})`;
+      }
+      spinner = `Connecting to ${selectedBank} & booking your seat...`;
+    } else {
+      label = `Card (ending in ${cardDetails.number.replace(/\s/g, '').slice(-4)})`;
+      spinner = 'Authorizing card payment & booking your seat...';
+    }
+
+    completePayment(label, spinner);
+  };
+
+  const handleQrScanPay = (appName) => {
+    completePayment(
+      `Sample QR Scanner (${appName})`,
+      `Verifying ${appName} QR scan & booking your seat...`
+    );
   };
 
   // Helper for meals label
@@ -197,21 +358,73 @@ function Payment({ user }) {
 
   // Confirmed Payment Screen
   if (confirmedBooking) {
+    const confirmedIsWaitlist = confirmedBooking.status === 'Waitlisted';
     return (
       <main className="payment-page">
         <div className="page-header no-print">
-          <h1>✅ Payment Successful</h1>
-          <p>Your railway ticket is confirmed and issued</p>
+          <h1>
+            {confirmedIsWaitlist
+              ? '⏳ Payment Successful — Added to Waiting List!'
+              : '✅ Payment Successful & Seat Booked!'}
+          </h1>
+          <p>
+            {confirmedIsWaitlist
+              ? 'Your payment is verified and your Waiting List ticket has been issued'
+              : 'Your payment is verified and your seat has been confirmed'}
+          </p>
         </div>
 
         <div className="container payment-container">
+          <div className="booking-stepper no-print">
+            <div className="step-item completed">
+              <span className="step-circle">✓</span>
+              <span>1. Passenger & Meals</span>
+            </div>
+            <span className="step-arrow">➔</span>
+            <div className="step-item completed">
+              <span className="step-circle">✓</span>
+              <span>2. Payment & QR Scanner</span>
+            </div>
+            <span className="step-arrow">➔</span>
+            <div className="step-item completed">
+              <span className="step-circle">✓</span>
+              <span>{confirmedIsWaitlist ? '3. Waitlist Reserved' : '3. Seat Booked'}</span>
+            </div>
+          </div>
+
           <div className="payment-success-card">
             <div className="success-badge-header">
-              <div className="success-circle">✓</div>
-              <h2 style={{ color: 'var(--primary)', marginBottom: '4px' }}>Ticket Booked & Paid!</h2>
+              <div className="success-circle">{confirmedIsWaitlist ? '⏳' : '✓'}</div>
+              <h2 style={{ color: 'var(--primary)', marginBottom: '4px' }}>
+                {confirmedIsWaitlist ? 'Added to Waiting List!' : 'Seat Booked & Ticket Confirmed!'}
+              </h2>
               <p style={{ color: 'var(--text-light)', fontSize: '0.92rem' }}>
-                Payment of <strong>₹{confirmedBooking.fare}</strong> has been received via {confirmedBooking.paymentMethod}.
+                Payment of <strong>₹{confirmedBooking.fare}</strong> received via{' '}
+                <strong>{confirmedBooking.paymentMethod}</strong>.
               </p>
+            </div>
+
+            {/* Highlighted Seat / Waitlist Allocation Banner */}
+            <div className={`seat-booked-banner ${confirmedIsWaitlist ? 'is-waitlist' : ''}`}>
+              <div className="seat-booked-title">
+                {confirmedIsWaitlist
+                  ? '⏳ Waiting List Position (Auto-upgrades on cancellation)'
+                  : '💺 Confirmed Coach & Seat Allocation'}
+              </div>
+              <div className="seat-booked-pills">
+                {confirmedIsWaitlist ? (
+                  <span className="wl-pill">{confirmedBooking.waitlistNumber}</span>
+                ) : (
+                  <>
+                    <span className="coach-pill">Coach {confirmedBooking.allocatedCoach}</span>
+                    {confirmedBooking.allocatedSeats?.map((s) => (
+                      <span key={s.label} className="seat-pill">
+                        Seat {s.seatNumber} • {s.berthLabel}
+                      </span>
+                    ))}
+                  </>
+                )}
+              </div>
             </div>
 
             <div className="pnr-box">
@@ -263,8 +476,12 @@ function Payment({ user }) {
                   <td>{confirmedBooking.phone} | {confirmedBooking.email}</td>
                 </tr>
                 <tr>
-                  <th>Class / Seat</th>
-                  <td>{confirmedBooking.travelClass} ({confirmedBooking.seatPreference})</td>
+                  <th>Class & Booked Seat(s)</th>
+                  <td>{confirmedBooking.travelClass} — {confirmedBooking.seatSummary}</td>
+                </tr>
+                <tr>
+                  <th>Payment Mode</th>
+                  <td>{confirmedBooking.paymentMethod}</td>
                 </tr>
                 <tr>
                   <th>Selected Meals</th>
@@ -333,7 +550,7 @@ function Payment({ user }) {
             <div className="payment-spinner"></div>
             <h3 style={{ color: 'var(--primary)', marginBottom: '8px' }}>Processing Payment...</h3>
             <p style={{ color: 'var(--text-light)', fontSize: '0.88rem' }}>
-              Securely communicating with bank gateway and confirming your ticket reservation.
+              {processingLabel}
             </p>
           </div>
         </div>
@@ -341,7 +558,7 @@ function Payment({ user }) {
 
       <div className="page-header">
         <h1>💳 Payment & Checkout</h1>
-        <p>Complete your payment securely to confirm ticket reservation</p>
+        <p>Pay via Google Pay, FamPay, Bank Account, or Sample QR Scanner to book your seat</p>
       </div>
 
       <div className="container payment-container">
@@ -354,12 +571,12 @@ function Payment({ user }) {
           <span className="step-arrow">➔</span>
           <div className="step-item active">
             <span className="step-circle">2</span>
-            <span>2. Payment & GST</span>
+            <span>2. Payment & QR Scanner</span>
           </div>
           <span className="step-arrow">➔</span>
           <div className="step-item">
             <span className="step-circle">3</span>
-            <span>3. Confirmation</span>
+            <span>3. Seat Booked</span>
           </div>
         </div>
 
@@ -395,7 +612,7 @@ function Payment({ user }) {
                   </p>
                 </div>
                 <div className="summary-item">
-                  <label>Class & Seat</label>
+                  <label>Class & Seat Pref</label>
                   <p>{bookingOrder.travelClass} ({bookingOrder.seatPreference})</p>
                 </div>
                 <div className="summary-item">
@@ -422,22 +639,67 @@ function Payment({ user }) {
             <div className="payment-card">
               <div className="payment-card-title">
                 <span>💳</span>
-                <span>Select Payment Method</span>
+                <span>Choose Payment Option</span>
               </div>
 
               <div className="payment-methods-grid">
                 <button
                   type="button"
-                  className={`payment-method-btn ${paymentMethod === 'upi' ? 'selected' : ''}`}
+                  className={`payment-method-btn ${paymentMethod === 'gpay' ? 'selected' : ''}`}
                   onClick={() => {
-                    setPaymentMethod('upi');
+                    setPaymentMethod('gpay');
                     setErrors({});
                   }}
                 >
-                  <span className="pm-icon">⚡</span>
+                  <span className="pm-brand-badge gpay-badge">G</span>
                   <div>
-                    <div>UPI / QR Code</div>
-                    <small style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>GPay, PhonePe, Paytm, BHIM</small>
+                    <div>Google Pay</div>
+                    <small style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>UPI ID, Mobile or QR</small>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className={`payment-method-btn ${paymentMethod === 'fampay' ? 'selected' : ''}`}
+                  onClick={() => {
+                    setPaymentMethod('fampay');
+                    setErrors({});
+                  }}
+                >
+                  <span className="pm-brand-badge fampay-badge">F</span>
+                  <div>
+                    <div>FamPay</div>
+                    <small style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>@fam UPI, FamX or QR</small>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className={`payment-method-btn ${paymentMethod === 'qr' ? 'selected' : ''}`}
+                  onClick={() => {
+                    setPaymentMethod('qr');
+                    setErrors({});
+                  }}
+                >
+                  <span className="pm-icon">📲</span>
+                  <div>
+                    <div>Sample QR Scanner</div>
+                    <small style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Scan with GPay / FamPay</small>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className={`payment-method-btn ${paymentMethod === 'bank' ? 'selected' : ''}`}
+                  onClick={() => {
+                    setPaymentMethod('bank');
+                    setErrors({});
+                  }}
+                >
+                  <span className="pm-icon">🏦</span>
+                  <div>
+                    <div>Bank Accounts</div>
+                    <small style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Account / IFSC / NetBanking</small>
                   </div>
                 </button>
 
@@ -455,71 +717,285 @@ function Payment({ user }) {
                     <small style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Visa, MasterCard, RuPay</small>
                   </div>
                 </button>
-
-                <button
-                  type="button"
-                  className={`payment-method-btn ${paymentMethod === 'netbanking' ? 'selected' : ''}`}
-                  onClick={() => {
-                    setPaymentMethod('netbanking');
-                    setErrors({});
-                  }}
-                >
-                  <span className="pm-icon">🏦</span>
-                  <div>
-                    <div>Net Banking</div>
-                    <small style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>SBI, HDFC, ICICI, Axis</small>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className={`payment-method-btn ${paymentMethod === 'wallets' ? 'selected' : ''}`}
-                  onClick={() => {
-                    setPaymentMethod('wallets');
-                    setErrors({});
-                  }}
-                >
-                  <span className="pm-icon">👛</span>
-                  <div>
-                    <div>Digital Wallets</div>
-                    <small style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Paytm, Amazon Pay, Mobikwik</small>
-                  </div>
-                </button>
               </div>
 
               {/* Dynamic Payment Method Content */}
               <div className="payment-method-content">
-                {paymentMethod === 'upi' && (
+                {paymentMethod === 'gpay' && (
                   <div>
-                    <h4 style={{ color: 'var(--primary)', marginBottom: '8px', fontSize: '0.95rem' }}>
-                      Pay via UPI Virtual Payment Address (VPA)
-                    </h4>
-                    <div className="form-group" style={{ marginBottom: '12px' }}>
-                      <label htmlFor="upi-id">UPI ID / VPA</label>
-                      <input
-                        id="upi-id"
-                        type="text"
-                        placeholder="e.g. mobile@paytm or username@oksbi"
-                        value={upiId}
-                        onChange={(e) => {
-                          setUpiId(e.target.value);
-                          if (errors.upiId) setErrors({ ...errors, upiId: '' });
-                        }}
-                      />
-                      {errors.upiId && <div className="form-error">{errors.upiId}</div>}
+                    <div className="pm-panel-header">
+                      <div>
+                        <h4 style={{ color: 'var(--primary)', fontSize: '0.98rem' }}>
+                          Pay via Google Pay (GPay)
+                        </h4>
+                        <p style={{ fontSize: '0.8rem', color: 'var(--text-light)' }}>
+                          Enter your Google Pay UPI ID or mobile number, or scan the sample QR code.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="demo-fill-btn"
+                        onClick={fillDemoGpay}
+                      >
+                        ✨ Use Demo GPay ID
+                      </button>
                     </div>
 
-                    <div style={{ textAlign: 'center', marginTop: '16px' }}>
-                      <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '6px' }}>
-                        — OR SCAN DYNAMIC QR CODE —
-                      </div>
-                      <div className="qr-box">
-                        <div className="qr-code-mock"></div>
-                        <span style={{ fontSize: '0.78rem', color: 'var(--primary)', fontWeight: 600 }}>
-                          Scan with any UPI App
-                        </span>
-                      </div>
+                    <div className="form-group" style={{ marginBottom: '10px', marginTop: '12px' }}>
+                      <label htmlFor="gpay-id">Google Pay UPI ID / Mobile Number</label>
+                      <input
+                        id="gpay-id"
+                        type="text"
+                        placeholder="e.g. 9876543210@okicici or yourname@oksbi"
+                        value={gpayInput}
+                        onChange={(e) => {
+                          setGpayInput(e.target.value);
+                          if (errors.gpayInput) setErrors({ ...errors, gpayInput: '' });
+                        }}
+                      />
+                      {errors.gpayInput && <div className="form-error">{errors.gpayInput}</div>}
                     </div>
+
+                    <div className="upi-handle-chips">
+                      <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Quick handles:</span>
+                      {['@okicici', '@oksbi', '@okaxis', '@okhdfcbank'].map((h) => (
+                        <button
+                          key={h}
+                          type="button"
+                          className="upi-chip"
+                          onClick={() => applyGpayHandle(h)}
+                        >
+                          {h}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div style={{ marginTop: '14px', borderTop: '1px dashed var(--border)', paddingTop: '12px' }}>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => setShowInlineGpayQr((prev) => !prev)}
+                      >
+                        {showInlineGpayQr ? 'Hide Sample QR Scanner' : '📲 Show Sample QR Scanner for Google Pay'}
+                      </button>
+                      {showInlineGpayQr && (
+                        <div style={{ marginTop: '12px' }}>
+                          <SampleQrScanner
+                            amount={bookingOrder.totalFare}
+                            trainName={bookingOrder.trainName}
+                            trainNumber={bookingOrder.trainNumber}
+                            preferredApp="Google Pay"
+                            isProcessing={isProcessing}
+                            onSimulateScanPay={handleQrScanPay}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {paymentMethod === 'fampay' && (
+                  <div>
+                    <div className="pm-panel-header">
+                      <div>
+                        <h4 style={{ color: 'var(--primary)', fontSize: '0.98rem' }}>
+                          Pay via FamPay (FamX / @fam)
+                        </h4>
+                        <p style={{ fontSize: '0.8rem', color: 'var(--text-light)' }}>
+                          Enter your FamPay UPI ID (@fam) or registered mobile number, or pay via sample QR.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="demo-fill-btn"
+                        onClick={fillDemoFampay}
+                      >
+                        ✨ Use Demo FamPay ID
+                      </button>
+                    </div>
+
+                    <div className="form-group" style={{ marginBottom: '10px', marginTop: '12px' }}>
+                      <label htmlFor="fampay-id">FamPay UPI ID / Mobile Number</label>
+                      <input
+                        id="fampay-id"
+                        type="text"
+                        placeholder="e.g. username@fam or 9876543210"
+                        value={fampayInput}
+                        onChange={(e) => {
+                          setFampayInput(e.target.value);
+                          if (errors.fampayInput) setErrors({ ...errors, fampayInput: '' });
+                        }}
+                      />
+                      {errors.fampayInput && <div className="form-error">{errors.fampayInput}</div>}
+                    </div>
+
+                    <div className="upi-handle-chips">
+                      <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>FamPay handle:</span>
+                      <button
+                        type="button"
+                        className="upi-chip"
+                        onClick={() => {
+                          const base = (fampayInput.split('@')[0] || bookingOrder.phone || 'famuser').replace(/\s+/g, '');
+                          setFampayInput(`${base}@fam`);
+                          if (errors.fampayInput) setErrors({ ...errors, fampayInput: '' });
+                        }}
+                      >
+                        @fam
+                      </button>
+                    </div>
+
+                    <div style={{ marginTop: '14px', borderTop: '1px dashed var(--border)', paddingTop: '12px' }}>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => setShowInlineFampayQr((prev) => !prev)}
+                      >
+                        {showInlineFampayQr ? 'Hide Sample QR Scanner' : '📲 Show Sample QR Scanner for FamPay'}
+                      </button>
+                      {showInlineFampayQr && (
+                        <div style={{ marginTop: '12px' }}>
+                          <SampleQrScanner
+                            amount={bookingOrder.totalFare}
+                            trainName={bookingOrder.trainName}
+                            trainNumber={bookingOrder.trainNumber}
+                            preferredApp="FamPay"
+                            isProcessing={isProcessing}
+                            onSimulateScanPay={handleQrScanPay}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {paymentMethod === 'qr' && (
+                  <SampleQrScanner
+                    amount={bookingOrder.totalFare}
+                    trainName={bookingOrder.trainName}
+                    trainNumber={bookingOrder.trainNumber}
+                    preferredApp="Google Pay"
+                    isProcessing={isProcessing}
+                    onSimulateScanPay={handleQrScanPay}
+                  />
+                )}
+
+                {paymentMethod === 'bank' && (
+                  <div>
+                    <div className="pm-panel-header">
+                      <div>
+                        <h4 style={{ color: 'var(--primary)', fontSize: '0.98rem' }}>
+                          Pay via Bank Account
+                        </h4>
+                        <p style={{ fontSize: '0.8rem', color: 'var(--text-light)' }}>
+                          Pay directly from your bank account via Account/IFSC or Net Banking.
+                        </p>
+                      </div>
+                      {bankMode === 'account' && (
+                        <button
+                          type="button"
+                          className="demo-fill-btn"
+                          onClick={fillDemoBank}
+                        >
+                          ✨ Fill Sample Account
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="bank-mode-tabs">
+                      <button
+                        type="button"
+                        className={`bank-mode-tab ${bankMode === 'account' ? 'active' : ''}`}
+                        onClick={() => {
+                          setBankMode('account');
+                          setErrors({});
+                        }}
+                      >
+                        🧾 Bank Account & IFSC
+                      </button>
+                      <button
+                        type="button"
+                        className={`bank-mode-tab ${bankMode === 'netbanking' ? 'active' : ''}`}
+                        onClick={() => {
+                          setBankMode('netbanking');
+                          setErrors({});
+                        }}
+                      >
+                        🌐 Instant Net Banking
+                      </button>
+                    </div>
+
+                    <div className="form-group">
+                      <label htmlFor="bank-select">Select Bank</label>
+                      <select
+                        id="bank-select"
+                        value={selectedBank}
+                        onChange={(e) => setSelectedBank(e.target.value)}
+                      >
+                        {BANK_OPTIONS.map((bank) => (
+                          <option key={bank.name} value={bank.name}>
+                            {bank.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {bankMode === 'account' ? (
+                      <>
+                        <div className="form-group">
+                          <label htmlFor="bank-holder">Account Holder Name</label>
+                          <input
+                            id="bank-holder"
+                            type="text"
+                            placeholder="e.g. Ramesh Kumar"
+                            value={bankDetails.holderName}
+                            onChange={(e) => {
+                              setBankDetails({ ...bankDetails, holderName: e.target.value });
+                              if (errors.holderName) setErrors({ ...errors, holderName: '' });
+                            }}
+                          />
+                          {errors.holderName && <div className="form-error">{errors.holderName}</div>}
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                          <div className="form-group">
+                            <label htmlFor="bank-account-no">Bank Account Number</label>
+                            <input
+                              id="bank-account-no"
+                              type="text"
+                              placeholder="9-18 digit account number"
+                              value={bankDetails.accountNumber}
+                              onChange={(e) => {
+                                const cleaned = e.target.value.replace(/\D/g, '').slice(0, 18);
+                                setBankDetails({ ...bankDetails, accountNumber: cleaned });
+                                if (errors.accountNumber) setErrors({ ...errors, accountNumber: '' });
+                              }}
+                            />
+                            {errors.accountNumber && <div className="form-error">{errors.accountNumber}</div>}
+                          </div>
+
+                          <div className="form-group">
+                            <label htmlFor="bank-ifsc">IFSC Code</label>
+                            <input
+                              id="bank-ifsc"
+                              type="text"
+                              placeholder="e.g. SBIN0001234"
+                              maxLength={11}
+                              value={bankDetails.ifsc}
+                              onChange={(e) => {
+                                const cleaned = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11);
+                                setBankDetails({ ...bankDetails, ifsc: cleaned });
+                                if (errors.ifsc) setErrors({ ...errors, ifsc: '' });
+                              }}
+                            />
+                            {errors.ifsc && <div className="form-error">{errors.ifsc}</div>}
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <p style={{ fontSize: '0.84rem', color: 'var(--text-light)', marginTop: '4px' }}>
+                        You will be connected to <strong>{selectedBank}</strong>'s simulated Net Banking portal to authorize ₹{bookingOrder.totalFare} and book your seat immediately.
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -589,57 +1065,6 @@ function Payment({ user }) {
                     </div>
                   </div>
                 )}
-
-                {paymentMethod === 'netbanking' && (
-                  <div>
-                    <h4 style={{ color: 'var(--primary)', marginBottom: '8px', fontSize: '0.95rem' }}>
-                      Select Your Bank
-                    </h4>
-                    <div className="form-group">
-                      <label htmlFor="bank-select">Popular Indian Banks</label>
-                      <select
-                        id="bank-select"
-                        value={selectedBank}
-                        onChange={(e) => setSelectedBank(e.target.value)}
-                      >
-                        <option value="State Bank of India">State Bank of India (SBI)</option>
-                        <option value="HDFC Bank">HDFC Bank</option>
-                        <option value="ICICI Bank">ICICI Bank</option>
-                        <option value="Axis Bank">Axis Bank</option>
-                        <option value="Punjab National Bank">Punjab National Bank (PNB)</option>
-                        <option value="Bank of Baroda">Bank of Baroda</option>
-                        <option value="Kotak Mahindra Bank">Kotak Mahindra Bank</option>
-                      </select>
-                    </div>
-                    <p style={{ fontSize: '0.82rem', color: 'var(--text-light)', marginTop: '8px' }}>
-                      You will be securely redirected to your bank's authentication gateway to complete the payment.
-                    </p>
-                  </div>
-                )}
-
-                {paymentMethod === 'wallets' && (
-                  <div>
-                    <h4 style={{ color: 'var(--primary)', marginBottom: '8px', fontSize: '0.95rem' }}>
-                      Choose Digital Wallet
-                    </h4>
-                    <div className="form-group">
-                      <label htmlFor="wallet-select">Supported Wallets</label>
-                      <select
-                        id="wallet-select"
-                        value={selectedWallet}
-                        onChange={(e) => setSelectedWallet(e.target.value)}
-                      >
-                        <option value="Paytm Wallet">Paytm Wallet</option>
-                        <option value="Amazon Pay">Amazon Pay</option>
-                        <option value="PhonePe Wallet">PhonePe Wallet</option>
-                        <option value="MobiKwik">MobiKwik</option>
-                      </select>
-                    </div>
-                    <p style={{ fontSize: '0.82rem', color: 'var(--text-light)', marginTop: '8px' }}>
-                      Ensure sufficient balance in your wallet before proceeding with simulated payment.
-                    </p>
-                  </div>
-                )}
               </div>
             </div>
           </div>
@@ -702,25 +1127,31 @@ function Payment({ user }) {
               <div className="security-badge">
                 <span style={{ fontSize: '1.2rem' }}>🔒</span>
                 <div>
-                  <strong>IRCTC Simulation Gateway</strong>
-                  <div style={{ fontSize: '0.76rem', opacity: 0.9 }}>256-Bit SSL Encrypted & PCI-DSS Compliant</div>
+                  <strong>RailMate Demo Payment Gateway</strong>
+                  <div style={{ fontSize: '0.76rem', opacity: 0.9 }}>GPay, FamPay, Bank & QR Ready • Seat books on pay</div>
                 </div>
               </div>
 
               <button
                 type="button"
-                className="btn btn-accent"
+                className={`btn ${isWaitlistBooking ? 'btn-waitlist' : 'btn-accent'}`}
                 style={{ width: '100%', marginTop: '1.25rem', padding: '14px', fontSize: '1.05rem', fontWeight: 700 }}
                 onClick={handlePayNow}
               >
-                ✅ Pay ₹{bookingOrder.totalFare} Securely
+                {paymentMethod === 'qr'
+                  ? isWaitlistBooking
+                    ? `📲 Confirm QR & Join Waitlist (₹${bookingOrder.totalFare})`
+                    : `📲 Confirm QR Payment & Book Seat (₹${bookingOrder.totalFare})`
+                  : isWaitlistBooking
+                  ? `⏳ Pay ₹${bookingOrder.totalFare} & Join Waiting List`
+                  : `✅ Pay ₹${bookingOrder.totalFare} & Book Seat`}
               </button>
 
               <button
                 type="button"
                 className="btn btn-outline"
                 style={{ width: '100%', marginTop: '8px', padding: '10px', fontSize: '0.9rem' }}
-                onClick={() => navigate(-1)}
+                onClick={handleBackToBooking}
               >
                 ← Back to Booking Details
               </button>

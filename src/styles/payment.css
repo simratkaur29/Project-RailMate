@@ -137,6 +137,521 @@
   font-size: 1.3rem;
 }
 
+.pm-brand-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.gpay-badge {
+  background: linear-gradient(135deg, #4285f4, #34a853);
+  color: #ffffff;
+}
+
+.fampay-badge {
+  background: linear-gradient(135deg, #f59e0b, #111827);
+  color: #ffffff;
+}
+
+/* Panel Header & Quick Helpers */
+.pm-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.demo-fill-btn {
+  background: rgba(29, 112, 162, 0.1);
+  color: var(--secondary);
+  border: 1px solid rgba(29, 112, 162, 0.25);
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+  white-space: nowrap;
+}
+
+.demo-fill-btn:hover {
+  background: var(--secondary);
+  color: #ffffff;
+}
+
+.upi-handle-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.upi-chip {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 3px 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.upi-chip:hover {
+  border-color: var(--secondary);
+  background: rgba(29, 112, 162, 0.08);
+}
+
+.bank-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.bank-mode-tab {
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-light);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.bank-mode-tab.active {
+  border-color: var(--secondary);
+  background: rgba(29, 112, 162, 0.08);
+  color: var(--primary);
+}
+
+/* Sample QR Scanner Card */
+.sample-scanner-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 1.25rem;
+  text-align: center;
+}
+
+.sample-scanner-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.sample-qr-badge {
+  background: rgba(244, 185, 66, 0.2);
+  color: #92400e;
+  border: 1px solid rgba(244, 185, 66, 0.55);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 3px 9px;
+  border-radius: 20px;
+}
+
+.qr-timer {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--secondary);
+}
+
+.sample-scanner-subtitle {
+  font-size: 0.85rem;
+  color: var(--text-light);
+  margin-bottom: 14px;
+}
+
+.qr-mode-switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.qr-mode-btn {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--background);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-light);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.qr-mode-btn.active {
+  border-color: var(--secondary);
+  background: rgba(29, 112, 162, 0.1);
+  color: var(--primary);
+}
+
+.custom-upi-qr-box {
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.custom-upi-row input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 0.86rem;
+}
+
+.qr-zero-lock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--text-light);
+  margin-top: 8px;
+  cursor: pointer;
+}
+
+.qr-frame-wrapper {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.qr-frame-corners {
+  position: relative;
+  padding: 12px;
+  background: #ffffff;
+  border-radius: 12px;
+  border: 2px solid var(--primary);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.sample-qr-svg {
+  width: 196px;
+  height: 196px;
+  display: block;
+}
+
+.qr-scan-line {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #22c55e, transparent);
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.75);
+  animation: qrScanMove 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes qrScanMove {
+  0%, 100% {
+    top: 12px;
+  }
+  50% {
+    top: calc(100% - 15px);
+  }
+}
+
+.qr-amount-pill {
+  background: var(--primary);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.92rem;
+  padding: 5px 14px;
+  border-radius: 20px;
+}
+
+.qr-vpa-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 0.84rem;
+  color: var(--text);
+  flex-wrap: wrap;
+}
+
+.qr-vpa-row code {
+  background: var(--background);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.qr-copy-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--secondary);
+  cursor: pointer;
+}
+
+.qr-copy-btn:hover {
+  background: rgba(29, 112, 162, 0.08);
+}
+
+.qr-supported-apps {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.app-chip {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 14px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  color: var(--text-light);
+}
+
+.app-chip.gpay-chip {
+  background: rgba(66, 133, 244, 0.1);
+  border-color: rgba(66, 133, 244, 0.35);
+  color: #1d4ed8;
+}
+
+.app-chip.fampay-chip {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #92400e;
+}
+
+.qr-simulate-actions {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.qr-app-selector {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.qr-app-selector select {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 0.84rem;
+}
+
+.qr-pay-btn {
+  width: 100%;
+  max-width: 360px;
+  padding: 11px 16px;
+  font-weight: 700;
+}
+
+/* Confirmed Seat Allocation Banner */
+.seat-booked-banner {
+  background: rgba(34, 197, 94, 0.08);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin: 0.5rem 0 1rem;
+}
+
+.seat-booked-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #15803d;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.seat-booked-pills {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.coach-pill {
+  background: var(--primary);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.88rem;
+  padding: 5px 12px;
+  border-radius: 6px;
+}
+
+.seat-pill {
+  background: #ffffff;
+  border: 1px solid rgba(21, 128, 61, 0.35);
+  color: #166534;
+  font-weight: 700;
+  font-size: 0.86rem;
+  padding: 5px 12px;
+  border-radius: 6px;
+}
+
+.seat-booked-banner.is-waitlist {
+  background: rgba(234, 88, 12, 0.08);
+  border-color: rgba(234, 88, 12, 0.35);
+}
+
+.seat-booked-banner.is-waitlist .seat-booked-title {
+  color: #c2410c;
+}
+
+.wl-pill {
+  background: #ea580c;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.88rem;
+  padding: 5px 12px;
+  border-radius: 6px;
+}
+
+/* Booking Page Availability & Waiting List Box */
+.booking-availability-box {
+  margin-top: 1rem;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.booking-availability-box.is-available {
+  background: rgba(34, 197, 94, 0.08);
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+.booking-availability-box.is-waitlist {
+  background: rgba(234, 88, 12, 0.08);
+  border-color: rgba(234, 88, 12, 0.35);
+}
+
+.avail-box-title {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--primary);
+  margin-bottom: 4px;
+}
+
+.booking-availability-box.is-available .avail-box-title {
+  color: #15803d;
+}
+
+.booking-availability-box.is-waitlist .avail-box-title {
+  color: #c2410c;
+}
+
+.avail-box-desc {
+  font-size: 0.84rem;
+  color: var(--text-light);
+  margin: 0 0 10px;
+}
+
+.booking-date-chips {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.booking-date-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  font-size: 0.78rem;
+  text-align: left;
+  transition: var(--transition);
+}
+
+.booking-date-chip.active {
+  border: 2px solid var(--primary);
+  background: rgba(29, 112, 162, 0.06);
+}
+
+.booking-date-chip.avl strong {
+  color: #16a34a;
+}
+
+.booking-date-chip.wl strong {
+  color: #dc2626;
+}
+
+.waitlist-consent-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  border: 1px solid rgba(234, 88, 12, 0.3);
+  font-size: 0.84rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.waitlist-consent-row input {
+  margin-top: 3px;
+  width: 17px;
+  height: 17px;
+}
+
+.btn-waitlist {
+  background: #ea580c;
+  color: #ffffff;
+}
+
+.btn-waitlist:hover {
+  background: #c2410c;
+  color: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .booking-date-chips {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 /* Method Details Card */
 .payment-method-content {
   background: var(--background);

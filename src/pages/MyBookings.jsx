@@ -16,6 +16,7 @@ function MyBookings({ user: propUser }) {
   const [sendingEmailId, setSendingEmailId] = useState(null);
   const [pendingEmailBooking, setPendingEmailBooking] = useState(null);
   const [showEmailSetup, setShowEmailSetup] = useState(false);
+  const [refundModal, setRefundModal] = useState(null); // { step: 'confirm' | 'refunded', booking }
   const toastCtx = useToast();
   const showToast = toastCtx?.showToast;
 
@@ -31,17 +32,66 @@ function MyBookings({ user: propUser }) {
     setBookings(userBookings);
   }, [user, navigate]);
 
-  const handleCancel = (bookingId) => {
+  const computeRefundEtaDate = () => {
+    const eta = new Date();
+    eta.setDate(eta.getDate() + 2);
+    return eta.toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  };
+
+  const openCancelModal = (booking) => {
+    setRefundModal({ step: 'confirm', booking });
+  };
+
+  const confirmCancelAndRefund = () => {
+    if (!refundModal?.booking) return;
+    const target = refundModal.booking;
+    const isPaid = target.paymentStatus === 'Paid' || Boolean(target.paymentMethod) || Number(target.fare) > 0;
+    const etaDate = computeRefundEtaDate();
+    const refundId = 'RFD' + Date.now().toString().slice(-8);
+    const refundAccount = target.paymentMethod || 'Original Payment Account';
+
+    const cancellationFields = {
+      status: 'Cancelled',
+      cancelledOn: new Date().toISOString().split('T')[0],
+      ...(isPaid
+        ? {
+            refundId,
+            refundAmount: target.fare,
+            refundAccount,
+            refundEtaDate: etaDate,
+            refundStatus: `Refund of ₹${target.fare} initiated — transfers within 2 days`,
+          }
+        : {}),
+    };
+
     const allSaved = JSON.parse(localStorage.getItem('railmate_bookings') || '[]');
     const updated = allSaved.map((b) =>
-      b.id === bookingId ? { ...b, status: 'Cancelled' } : b
+      b.id === target.id ? { ...b, ...cancellationFields } : b
     );
     localStorage.setItem('railmate_bookings', JSON.stringify(updated));
+
+    const updatedBooking = { ...target, ...cancellationFields };
     setBookings((prev) =>
-      prev.map((b) => (b.id === bookingId ? { ...b, status: 'Cancelled' } : b))
+      prev.map((b) => (b.id === target.id ? updatedBooking : b))
     );
+
     if (showToast) {
-      showToast(`Booking ${bookingId} has been cancelled.`, 'warning');
+      showToast(
+        isPaid
+          ? `Booking ${target.id} cancelled. Refund of ₹${target.fare} will be transferred within 2 days.`
+          : `Booking ${target.id} has been cancelled.`,
+        'warning'
+      );
+    }
+
+    if (isPaid) {
+      setRefundModal({ step: 'refunded', booking: updatedBooking });
+    } else {
+      setRefundModal(null);
     }
   };
 
@@ -155,12 +205,22 @@ function MyBookings({ user: propUser }) {
                         )}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                       <span className={`badge ${isRound ? 'badge-accent' : 'badge-primary'}`}>
                         {isRound ? '🔄 Round Trip' : '➡️ One Way'}
                       </span>
-                      <span className={`badge ${booking.status === 'Confirmed' ? 'badge-success' : 'badge-error'}`}>
-                        {booking.status}
+                      <span
+                        className={`badge ${
+                          booking.status === 'Confirmed'
+                            ? 'badge-success'
+                            : booking.status === 'Waitlisted'
+                            ? 'badge-waitlist'
+                            : 'badge-error'
+                        }`}
+                      >
+                        {booking.status === 'Waitlisted'
+                          ? `⏳ Waitlisted${booking.waitlistNumber ? ` (${booking.waitlistNumber})` : ''}`
+                          : booking.status}
                       </span>
                     </div>
                   </div>
@@ -183,6 +243,17 @@ function MyBookings({ user: propUser }) {
                     </div>
                     <div className="detail"><label>Passenger</label><p>{booking.passengerName}</p></div>
                     <div className="detail"><label>Class</label><p>{booking.travelClass}</p></div>
+                    {booking.seatSummary && (
+                      <div className="detail">
+                        <label>{booking.status === 'Waitlisted' ? 'Waitlist Status' : 'Booked Seat(s)'}</label>
+                        <p style={{ fontWeight: 700, color: booking.status === 'Waitlisted' ? '#c2410c' : '#15803d' }}>
+                          {booking.seatSummary}
+                        </p>
+                      </div>
+                    )}
+                    {booking.paymentMethod && (
+                      <div className="detail"><label>Payment Mode</label><p>{booking.paymentMethod}</p></div>
+                    )}
                     {booking.baseFare && (
                       <div className="detail"><label>Base Fare</label><p>₹{booking.baseFare}</p></div>
                     )}
@@ -239,6 +310,26 @@ function MyBookings({ user: propUser }) {
                     </div>
                   )}
 
+                  {/* Refund Status Notice on Cancelled Paid Bookings */}
+                  {booking.status === 'Cancelled' && (booking.refundStatus || Number(booking.fare) > 0) && (
+                    <div className="refund-inline-banner">
+                      <div>
+                        <strong>💸 Refund Initiated:</strong> Your refund of{' '}
+                        <strong>₹{booking.refundAmount || booking.fare}</strong> will be transferred to your account (
+                        {booking.refundAccount || booking.paymentMethod || 'Original Payment Account'}) within{' '}
+                        <strong>2 days</strong>
+                        {booking.refundEtaDate ? ` (by ${booking.refundEtaDate})` : ''}.
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline"
+                        onClick={() => setRefundModal({ step: 'refunded', booking })}
+                      >
+                        View Refund Popup
+                      </button>
+                    </div>
+                  )}
+
                   <div className="booking-item-footer">
                     <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                       Booked on: {booking.bookedOn}
@@ -258,8 +349,8 @@ function MyBookings({ user: propUser }) {
                       >
                         {sendingEmailId === booking.id ? '⏳ Sending...' : '📧 Email Ticket'}
                       </button>
-                      {booking.status === 'Confirmed' && (
-                        <button className="btn btn-danger btn-sm" onClick={() => handleCancel(booking.id)}>
+                      {(booking.status === 'Confirmed' || booking.status === 'Waitlisted') && (
+                        <button className="btn btn-danger btn-sm" onClick={() => openCancelModal(booking)}>
                           Cancel Booking
                         </button>
                       )}
@@ -271,6 +362,98 @@ function MyBookings({ user: propUser }) {
           )}
         </div>
       </div>
+
+      {/* Cancellation & 2-Day Refund Popup Modal */}
+      {refundModal && (
+        <div
+          className="refund-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="refund-modal-title"
+          onClick={() => setRefundModal(null)}
+        >
+          <div className="refund-modal-card" onClick={(e) => e.stopPropagation()}>
+            {refundModal.step === 'confirm' ? (
+              <>
+                <div className="refund-modal-icon confirm-icon">⚠️</div>
+                <h2 id="refund-modal-title">Cancel Ticket & Request Refund?</h2>
+                <p className="refund-modal-sub">
+                  You are about to cancel booking <strong>{refundModal.booking.id}</strong> for{' '}
+                  <strong>{refundModal.booking.trainName}</strong>.
+                </p>
+
+                <div className="refund-details-box">
+                  <div><span>PNR Number</span><strong>{refundModal.booking.pnr || 'N/A'}</strong></div>
+                  <div><span>Amount Paid</span><strong>₹{refundModal.booking.fare}</strong></div>
+                  <div>
+                    <span>Refund Destination</span>
+                    <strong>{refundModal.booking.paymentMethod || 'Original Payment Account'}</strong>
+                  </div>
+                  <div><span>Refund Timeline</span><strong>Within 2 Days</strong></div>
+                </div>
+
+                <div className="refund-modal-actions">
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => setRefundModal(null)}
+                  >
+                    Keep Ticket
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={confirmCancelAndRefund}
+                  >
+                    Cancel & Initiate Refund
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="refund-modal-icon success-icon">💸</div>
+                <h2 id="refund-modal-title">Cancellation Confirmed — Refund Initiated!</h2>
+                <p className="refund-modal-highlight">
+                  Your refund of <strong>₹{refundModal.booking.refundAmount || refundModal.booking.fare}</strong> will be transferred to your account within <strong>2 days</strong>.
+                </p>
+
+                <div className="refund-details-box">
+                  <div>
+                    <span>Refund Reference</span>
+                    <strong>{refundModal.booking.refundId || `RFD${String(refundModal.booking.id).slice(-6)}`}</strong>
+                  </div>
+                  <div>
+                    <span>Booking ID</span>
+                    <strong>{refundModal.booking.id}</strong>
+                  </div>
+                  <div>
+                    <span>Account / Mode</span>
+                    <strong>
+                      {refundModal.booking.refundAccount ||
+                        refundModal.booking.paymentMethod ||
+                        'Original Payment Account'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Expected Transfer By</span>
+                    <strong>{refundModal.booking.refundEtaDate || computeRefundEtaDate()} (Within 2 Days)</strong>
+                  </div>
+                </div>
+
+                <div className="refund-modal-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => setRefundModal(null)}
+                  >
+                    Got It
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   );
 }

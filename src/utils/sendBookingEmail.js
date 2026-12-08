@@ -16,12 +16,17 @@ export function buildBookingEmailPayload(booking) {
 
   const recipientEmail = booking.email || booking.userEmail || '';
   const recipientName = booking.passengerName || 'Traveler';
-  const subject = `RAILMATE Booking Confirmed — ${booking.trainName} (#${booking.trainNumber}) | PNR: ${pnr}`;
+  const subject =
+    booking.status === 'Waitlisted'
+      ? `RAILMATE Waiting List Reserved — ${booking.trainName} (#${booking.trainNumber}) | PNR: ${pnr}`
+      : `RAILMATE Booking Confirmed — ${booking.trainName} (#${booking.trainNumber}) | PNR: ${pnr}`;
 
   const message = [
     `Hello ${recipientName},`,
     '',
-    'Your railway ticket with RAILMATE is confirmed! Here are your journey details:',
+    booking.status === 'Waitlisted'
+      ? 'Your railway Waiting List ticket with RAILMATE is reserved! Here are your journey details:'
+      : 'Your railway ticket with RAILMATE is confirmed! Here are your journey details:',
     '',
     `Booking ID: ${booking.id}`,
     `PNR Number: ${pnr}`,
@@ -29,7 +34,8 @@ export function buildBookingEmailPayload(booking) {
     `Route: ${booking.source} -> ${booking.destination}`,
     `Journey Type: ${isRoundTrip ? 'Round Trip' : 'One-Way'}`,
     `Journey Date: ${booking.date}${booking.returnDate ? ` (Return: ${booking.returnDate})` : ''}`,
-    `Class & Seat: ${booking.travelClass} (${booking.seatPreference || 'No Preference'})`,
+    `Class & Seat: ${booking.travelClass} (${booking.seatSummary || booking.seatPreference || 'No Preference'})`,
+    `Payment Mode: ${booking.paymentMethod || 'Confirmed Online'}`,
     `Passengers: ${booking.passengers || 1}`,
     `Meals: ${mealsList}`,
     `Total Amount Paid: Rs. ${booking.fare}`,
@@ -56,7 +62,8 @@ export function buildBookingEmailPayload(booking) {
     journey_date: booking.date,
     return_date: booking.returnDate || 'N/A',
     travel_class: booking.travelClass,
-    seat_preference: booking.seatPreference || 'No Preference',
+    seat_preference: booking.seatSummary || booking.seatPreference || 'No Preference',
+    payment_method: booking.paymentMethod || 'Confirmed Online',
     passengers: String(booking.passengers || 1),
     meals: mealsList,
     total_fare: `Rs. ${booking.fare}`,

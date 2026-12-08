@@ -30,7 +30,12 @@ export function generateTicketPdf(booking) {
   const mutedText = [100, 116, 139];
   const lightBg = [241, 245, 249];
   const borderCol = [203, 213, 225];
-  const statusColor = booking.status === 'Cancelled' ? [220, 38, 38] : [22, 163, 74];
+  const statusColor =
+    booking.status === 'Cancelled'
+      ? [220, 38, 38]
+      : booking.status === 'Waitlisted'
+      ? [234, 88, 12]
+      : [22, 163, 74];
 
   // ---- Top Header Banner ----
   doc.setFillColor(...primary);
@@ -193,7 +198,7 @@ export function generateTicketPdf(booking) {
     { label: 'Primary Passenger', value: booking.passengerName },
     { label: 'Total Passengers', value: `${booking.passengers || 1} Passenger(s)` },
     { label: 'Travel Class', value: booking.travelClass },
-    { label: 'Seat / Berth Preference', value: booking.seatPreference || 'No Preference' },
+    { label: 'Booked Seat / Berth', value: booking.seatSummary || booking.seatPreference || 'No Preference' },
     { label: 'Email Address', value: booking.email || booking.userEmail || 'N/A' },
     { label: 'Mobile Number', value: booking.phone || 'N/A' },
   ]);
@@ -210,6 +215,9 @@ export function generateTicketPdf(booking) {
   ];
   if (booking.transactionId) {
     fareRows.push({ label: 'Transaction Reference', value: booking.transactionId });
+  }
+  if (booking.refundStatus) {
+    fareRows.push({ label: 'Refund Status', value: booking.refundStatus });
   }
   drawKeyValueGrid(fareRows);
 

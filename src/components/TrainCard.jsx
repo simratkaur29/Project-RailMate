@@ -1,7 +1,12 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useJourney } from '../context/JourneyContext';
 import { getClassMeta, getClassPrice, getTrainClassPrices } from '../utils/classPricing';
+import {
+  getTodayIsoDate,
+  getTrainAvailability,
+  getUpcomingAvailability,
+} from '../utils/seatAvailability';
 
 function TrainCard({
   train,
@@ -18,9 +23,24 @@ function TrainCard({
   const { setSelectedTrain, journey } = useJourney();
   const [showDetails, setShowDetails] = useState(false);
   const [activeClass, setActiveClass] = useState(null);
+  const [showAvailability, setShowAvailability] = useState(false);
+
+  const effectiveBaseDate = selectedDate || journey?.travelDate || getTodayIsoDate();
+  const [pickedDate, setPickedDate] = useState(effectiveBaseDate);
 
   const classPrices = getTrainClassPrices(train);
+  const displayedClass = activeClass || train.classes?.[0] || 'SL';
   const displayedPrice = activeClass ? getClassPrice(train, activeClass) : train.price;
+
+  const upcomingAvailability = useMemo(
+    () => getUpcomingAvailability(train, displayedClass, effectiveBaseDate, 4),
+    [train, displayedClass, effectiveBaseDate]
+  );
+
+  const currentAvailability = useMemo(
+    () => getTrainAvailability(train, displayedClass, pickedDate || effectiveBaseDate),
+    [train, displayedClass, pickedDate, effectiveBaseDate]
+  );
 
   const handleBook = () => {
     if (onSelect) {
@@ -32,7 +52,7 @@ function TrainCard({
       onBook(train);
     } else {
       setSelectedTrain(train);
-      const effectiveDate = selectedDate || journey?.travelDate || '';
+      const effectiveDate = pickedDate || selectedDate || journey?.travelDate || '';
       navigate('/booking', {
         state: {
           train,
@@ -125,7 +145,11 @@ function TrainCard({
                   <button
                     type="button"
                     className={`badge badge-primary train-class-btn ${isActive ? 'active' : ''}`}
-                    onClick={() => setActiveClass((prev) => (prev === cls ? null : cls))}
+                    onClick={() => {
+                      const next = activeClass === cls ? null : cls;
+                      setActiveClass(next);
+                      setShowAvailability(true);
+                    }}
                     aria-pressed={isActive}
                     aria-label={`${clsMeta.name} (${cls}): ₹${clsPrice}`}
                   >
@@ -138,8 +162,54 @@ function TrainCard({
                 </div>
               );
             })}
-            <span className="class-hint-text">Hover or click class for fare</span>
+            <span className="class-hint-text">Click class to check seats & WL</span>
           </div>
+
+          {/* Live Availability / Waiting List Badge + Toggle */}
+          <div className="availability-quick-bar">
+            <span
+              className={`avail-status-pill ${
+                currentAvailability.canBookNow ? 'avail-green' : 'avail-wl'
+              }`}
+            >
+              {currentAvailability.canBookNow
+                ? `✓ ${displayedClass}: ${currentAvailability.shortLabel} (Book Now)`
+                : `⏳ ${displayedClass}: ${currentAvailability.shortLabel} (Waiting List)`}
+            </span>
+            <button
+              type="button"
+              className="avail-toggle-link"
+              onClick={() => setShowAvailability((prev) => !prev)}
+            >
+              {showAvailability ? 'Hide Dates ▲' : 'Check 4-Day Availability / WL ▼'}
+            </button>
+          </div>
+
+          {showAvailability && (
+            <div className="irctc-avail-strip" aria-label="Date-wise seat availability and waiting list">
+              {upcomingAvailability.map((slot) => {
+                const isPicked = (pickedDate || effectiveBaseDate) === slot.date;
+                return (
+                  <button
+                    key={slot.date}
+                    type="button"
+                    className={`irctc-date-box ${isPicked ? 'picked' : ''} ${
+                      slot.canBookNow ? 'is-avl' : 'is-wl'
+                    }`}
+                    onClick={() => {
+                      setPickedDate(slot.date);
+                      if (!activeClass) setActiveClass(displayedClass);
+                    }}
+                  >
+                    <span className="irctc-date-label">{slot.formattedDate}</span>
+                    <span className={`irctc-status-text ${slot.canBookNow ? 'avl' : 'wl'}`}>
+                      {slot.canBookNow ? slot.label : slot.shortLabel}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div className="train-card-price">
@@ -149,10 +219,21 @@ function TrainCard({
           <div className="price">₹{displayedPrice.toLocaleString('en-IN')}</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
             <button
-              className={`btn btn-sm ${isSelected ? 'btn-success' : 'btn-accent'}`}
+              className={`btn btn-sm ${
+                isSelected
+                  ? 'btn-success'
+                  : currentAvailability.isWaitlist && activeClass
+                  ? 'btn-waitlist'
+                  : 'btn-accent'
+              }`}
               onClick={handleBook}
             >
-              {isSelected ? '✓ Selected' : (selectLabel || 'Book Now')}
+              {isSelected
+                ? '✓ Selected'
+                : selectLabel ||
+                  (currentAvailability.isWaitlist && activeClass
+                    ? `Join Waitlist (${currentAvailability.shortLabel})`
+                    : 'Book Now')}
             </button>
             <button
               type="button"

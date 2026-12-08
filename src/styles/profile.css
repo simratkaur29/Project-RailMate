@@ -416,3 +416,124 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Waiting List Badge & Cancellation Refund Popup */
+.badge-waitlist {
+  background: rgba(234, 88, 12, 0.14);
+  color: #c2410c;
+  border: 1px solid rgba(234, 88, 12, 0.35);
+}
+
+.refund-inline-banner {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm, 6px);
+  background: rgba(34, 197, 94, 0.08);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  color: #166534;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.refund-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(18, 53, 91, 0.65);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 9999;
+}
+
+.refund-modal-card {
+  background: var(--surface, #ffffff);
+  border-radius: var(--radius-lg, 14px);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  padding: 2rem;
+  max-width: 460px;
+  width: 100%;
+  text-align: center;
+}
+
+.refund-modal-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.9rem;
+  margin: 0 auto 14px;
+}
+
+.refund-modal-icon.confirm-icon {
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.refund-modal-icon.success-icon {
+  background: rgba(34, 197, 94, 0.14);
+}
+
+.refund-modal-card h2 {
+  font-size: 1.25rem;
+  color: var(--primary);
+  margin-bottom: 8px;
+}
+
+.refund-modal-sub {
+  font-size: 0.9rem;
+  color: var(--text-light);
+  margin-bottom: 14px;
+}
+
+.refund-modal-highlight {
+  background: rgba(34, 197, 94, 0.1);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  color: #15803d;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm, 6px);
+  font-size: 0.94rem;
+  margin: 12px 0;
+}
+
+.refund-details-box {
+  background: var(--background, #f5f7fa);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  padding: 12px 14px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0 18px;
+  font-size: 0.86rem;
+}
+
+.refund-details-box > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.refund-details-box span {
+  color: var(--text-muted);
+}
+
+.refund-details-box strong {
+  color: var(--primary);
+  text-align: right;
+}
+
+.refund-modal-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
