@@ -342,7 +342,7 @@ function Booking({ user }) {
               {errors.passengerName && <div className="form-error">{errors.passengerName}</div>}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+            <div className="form-row-2col">
               <div className="form-group">
                 <label htmlFor="book-phone">Indian Mobile Number *</label>
                 <input
@@ -372,7 +372,7 @@ function Booking({ user }) {
             {/* Journey Type */}
             <div className="form-group">
               <label>Journey Type *</label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '6px' }}>
+              <div className="form-row-2col" style={{ marginTop: '6px' }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 14px', border: form.journeyType === 'oneWay' ? '2px solid var(--secondary)' : '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: form.journeyType === 'oneWay' ? 'rgba(29, 112, 162, 0.08)' : 'var(--surface)', cursor: 'pointer', fontWeight: 600 }}>
                   <input type="radio" name="journeyType" value="oneWay" checked={form.journeyType === 'oneWay'} onChange={() => handleChange('journeyType', 'oneWay')} />
                   <span>➡️ One-Way Journey</span>
@@ -385,7 +385,7 @@ function Booking({ user }) {
             </div>
 
             {/* Dates */}
-            <div style={{ display: 'grid', gridTemplateColumns: form.journeyType === 'roundTrip' ? '1fr 1fr' : '1fr', gap: '14px' }}>
+            <div className={form.journeyType === 'roundTrip' ? 'form-row-2col' : undefined}>
               <div className="form-group">
                 <label htmlFor="book-date">Journey Date *</label>
                 <input id="book-date" type="date" min={new Date().toISOString().split('T')[0]} value={form.date} onChange={(e) => handleChange('date', e.target.value)} style={{ borderColor: errors.date ? 'var(--error)' : undefined }} />
@@ -401,7 +401,7 @@ function Booking({ user }) {
             </div>
 
             {/* Class & Seat */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+            <div className="form-row-2col">
               <div className="form-group">
                 <label htmlFor="book-travelClass">Travel Class *</label>
                 <select id="book-travelClass" value={form.travelClass} onChange={(e) => handleChange('travelClass', e.target.value)} style={{ borderColor: errors.travelClass ? 'var(--error)' : undefined }}>

@@ -201,7 +201,7 @@ function Profile({ user, onLogin, onLogout }) {
                 <label htmlFor="pass-name">Passenger Name</label>
                 <input id="pass-name" type="text" placeholder="Full name" value={passengerForm.name} onChange={(e) => setPassengerForm({ ...passengerForm, name: e.target.value })} />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div className="form-row-2col">
                 <div className="form-group">
                   <label htmlFor="pass-age">Age</label>
                   <input id="pass-age" type="number" placeholder="Age" value={passengerForm.age} onChange={(e) => setPassengerForm({ ...passengerForm, age: e.target.value })} />

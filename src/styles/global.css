@@ -235,6 +235,19 @@ textarea {
   margin-top: 4px;
 }
 
+.form-row-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 640px) {
+  .form-row-2col {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
 /* Page Header */
 .page-header {
   background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);

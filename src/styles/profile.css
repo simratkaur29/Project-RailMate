@@ -412,6 +412,10 @@
 }
 
 @media (max-width: 480px) {
+  .booking-item-details {
+    grid-template-columns: 1fr;
+  }
+
   .footer-content {
     grid-template-columns: 1fr;
   }

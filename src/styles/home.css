@@ -276,7 +276,10 @@
     width: 100%;
   }
 
-  .featured-grid {
+  .featured-grid,
+  .community-preview-grid,
+  .tips-grid,
+  .features-grid {
     grid-template-columns: 1fr;
   }
 }

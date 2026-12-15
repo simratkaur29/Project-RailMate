@@ -956,7 +956,7 @@ function Payment({ user }) {
                           {errors.holderName && <div className="form-error">{errors.holderName}</div>}
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                        <div className="form-row-2col">
                           <div className="form-group">
                             <label htmlFor="bank-account-no">Bank Account Number</label>
                             <input
@@ -1032,7 +1032,7 @@ function Payment({ user }) {
                       {errors.cardName && <div className="form-error">{errors.cardName}</div>}
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                    <div className="form-row-2col">
                       <div className="form-group">
                         <label htmlFor="card-expiry">Expiry (MM/YY)</label>
                         <input

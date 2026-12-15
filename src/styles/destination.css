@@ -527,6 +527,12 @@
   }
 }
 
+@media (max-width: 480px) {
+  .weather-forecast-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 /* Live Open-Meteo Weather & Wikipedia City Info Cards */
 .live-api-grid {
   display: grid;
