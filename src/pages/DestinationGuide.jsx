@@ -6,17 +6,13 @@ import destinations from '../data/destinations';
 import { fetchDestinationWeather, fetchWikiInfo } from '../utils/destinationApis';
 import '../styles/destination.css';
 
-/**
- * DestinationGuide — Dynamic destination page using useParams().
- * Displays attractions (filterable), food, transport, travel tips,
- * and a "Build My Day Plan" itinerary generator.
- */
+
 function DestinationGuide() {
   const { destinationName } = useParams();
   const navigate = useNavigate();
   const { addAttraction, removeAttraction, isAttractionSaved, journey } = useJourney();
 
-  // Decode the URL parameter
+
   const decodedName = decodeURIComponent(destinationName || '');
 
   const regionMap = {

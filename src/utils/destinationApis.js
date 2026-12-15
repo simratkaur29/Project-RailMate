@@ -1,8 +1,4 @@
-/**
- * Live third-party REST API helpers for DestinationGuide & AttractionCard:
- * 1. Open-Meteo Geocoding + Weather Forecast API (free, no key required)
- * 2. Wikipedia REST Summary + Search API for city & landmark info (free, no key required)
- */
+
 
 const WEATHER_CITY_MAP = {
   kashmir: 'Srinagar',
@@ -118,13 +114,10 @@ export async function fetchDestinationWeather(cityName) {
   };
 }
 
-/**
- * Fetches live city or landmark summary from the Wikipedia REST v1 API,
- * falling back to MediaWiki search if an exact title match is missing/disambiguation.
- */
+
 export async function fetchWikiInfo(query, cityContext = '') {
   const raw = (query || '').trim();
-  // Strip parenthetical hints like "Hawa Mahal (Palace of Winds)" -> "Hawa Mahal"
+
   const stripped = raw.replace(/\s*\([^)]*\)\s*/g, ' ').trim();
   const mappedTitle = WIKI_CITY_MAP[stripped.toLowerCase()] || stripped;
 
